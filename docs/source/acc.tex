@@ -42,7 +42,7 @@
 \maketitle
 
 \begin{abstract}
-Cryptographic accumulators allow to succinctly represent a large set of values by providing a membership witness that can be used to verify that the element was indeed part of a committed set. Accumulators could be used in a public blockchain to create accountable protocols, in which a party could prove to a smart contract that certain events have happened without having to store an expensive audit log. In this work we introduce the first append-only hash-based accumulators with sub-logarithmic insertion cost and poly-logarithmic witness size.
+Cryptographic accumulators allow one to succinctly represent a large set of values by providing a membership witness that can be used to verify that the element was indeed part of a committed set. Accumulators could be used in a public blockchain to create accountable protocols, in which a party could prove to a smart contract that certain events have happened without having to store an expensive audit log. In this work we introduce the first append-only hash-based accumulators with sub-logarithmic insertion cost and poly-logarithmic witness size.
 \end{abstract}
 
 \section{Introduction}\label{sec:introduction}
@@ -58,11 +58,11 @@ Accumulators find natural applications in blockchains. They are among the buildi
 
 \subsection{Append-only audit logs}
 
-In some protocols, there is an asymmetry in the operational costs of updates, proof generations and proof verification. For example, in Pisa~\cite{MBBMM18}, an audit log of the actions executed by the operator is used in order to later be able to prove that such actions were indeed executed. Thus, if the operator was hired for a task and it did not complete it, the user can issue a challenge, and the operator will lose it and be slashed; vice versa, if the user issues a challenge despite the operator has done the task, then there will be an entry in the audit log that the operator can use to win the challenge.
+In some protocols, there is an asymmetry in the operational costs of updates, proof generations and proof verification. For example, in Pisa~\cite{MBBMM18}, an audit log of the actions executed by the operator is used in order to later be able to prove that such actions were indeed executed. Thus, if the operator was hired for a task and it did not complete it, the user can issue a challenge, and the operator will lose it and be slashed; vice versa, if the user issues a challenge even though the operator has done the task, then there will be an entry in the audit log that the operator can use to win the challenge.
 
-The downside of the approach above is that the size of the state that grows linearly with the number of tasks. This can be solved by using an accumulator.
+The downside of the approach above is that the size of the state grows linearly with the number of tasks. This can be solved by using an accumulator.
 
-Note that in the above protocol, it is not expected to actually have to generate or verify proofs frequently. In fact, if the operator did complete the task, a rational user will \emph{never} issue a challenge that will lose. Thus, while it is important that the costs of are small enough that a proof \emph{could} be created and verified, it is game-theoretically not expected to happen. On the contrary, the accumulator needs to be updated with a new item every time a new task is performed. This justifies the search for accumulators whose update cost is as small as possible, even at the cost of slightly larger proof sizes.
+Note that in the above protocol, it is not expected to actually have to generate or verify proofs frequently. In fact, if the operator did complete the task, a rational user will \emph{never} issue a challenge that will lose. Thus, while it is important that the costs of these operations are small enough that a proof \emph{could} be created and verified, it is game-theoretically not expected to happen. On the contrary, the accumulator needs to be updated with a new item every time a new task is performed. This justifies the search for accumulators whose update cost is as small as possible, even at the cost of slightly larger proof sizes.
 
 We remark that there is no requirement of ever \emph{deleting} elements that were added to the accumulator. That is, using the nomenclature in \cite{BCDLRSY17}, an \emph{additive} accumulator suffices, rather than a fully dynamic accumulator. It is reasonable to expect that one can obtain an improvement on proof size and update costs by reducing the set of allowed operations on the accumulator, and this is the topic of this paper.
 
@@ -72,7 +72,7 @@ We remark that there is no requirement of ever \emph{deleting} elements that wer
 % \subsection{Taxonomy of accumulators}
 % Starting from the seminal works of \cite{BD93} and \cite{BP97}, various constructions have been proposed with different extensions and trade-offs.
 
-% \paragraph{Static/Dynamic} In a \emph{static} accumulator, the set $S$ is fixed. A number of constructions provided \emph{dynamic} accumulators, that allows addition, modification and deletion. Following \cite{BCDLRSY17}, we call \emph{additive} an accumulator that allows to insert new elements (but not necessarily delete them.
+% \paragraph{Static/Dynamic} In a \emph{static} accumulator, the set $S$ is fixed. A number of constructions provided \emph{dynamic} accumulators, that allows addition, modification and deletion. Following \cite{BCDLRSY17}, we call \emph{additive} an accumulator that allows one to insert new elements (but not necessarily delete them.
 
 % \paragraph{Strong} An accumulator is \emph{strong} If the generation and update procedures are deterministic and require no secrets (see \cite{CHKO12} for a formal definition). TODO: check this better.
 
@@ -81,7 +81,7 @@ We remark that there is no requirement of ever \emph{deleting} elements that wer
 % An extensive classification of many of the accumulator constructions in literature, and their security definitions is given in \cite{DHS15}.
 
 \subsection{Our contribution}
-In this work, we propose a hash-based \emph{additive} accumulator with extremely efficient element insertion time, while retaining poly-logarithmic proof size and verification times. Unlike static accumulators, our constructions allow to add new elements to the committed set, but fall short of being fully dynamic in that we do not allow to remove elements.
+In this work, we propose a hash-based \emph{additive} accumulator with extremely efficient element insertion time, while retaining poly-logarithmic proof size and verification times. Unlike static accumulators, our constructions allow one to add new elements to the committed set, but fall short of being fully dynamic in that we do not allow one to remove elements.
 
 Our first construction has a $O(1)$ insertion time (notably, only one hash and the counter need to be written at each insertion), while the proof size is $O(\log^2 n)$, where $n$ is the number of elements added to $S$ from the beginning.
 
@@ -113,11 +113,11 @@ For a positive integer $n$, we further define $\zeros(n) = \log_2(d(n))$ the num
 
 For convenience, we also define $\pred(0) = \zeros(0) = 0$.
 
-We also define $\pred_1(n) := \pred(n)$ and, for $t \geq 2$, we define $\pred_t(n) := \pred(\pred_{t - 1}(n))$; that is, $\pred_t(n)$ is the result obtained by starting from $n$ and applying $t$ times the transform $n \mapsto \pred(n)$.
+We also define $\pred_0(n) := n$, $\pred_1(n) := \pred(n)$ and, for $t \geq 2$, we define $\pred_t(n) := \pred(\pred_{t - 1}(n))$; that is, $\pred_t(n)$ is the result obtained by starting from $n$ and applying $t$ times the transform $n \mapsto \pred(n)$.
 
-Finally, for any $i \leq n$, we define $\rpred(i, n) = \pred_t(n)$ for the largest $t$ such that $\pred_t(i) \leq n$
+Finally, for any $0 < i \leq n$, we define $\rpred(i, n) = \pred_t(n)$ for the largest $t$ such that $\pred_t(n) \geq i$.
 
-% TODO: define NIL
+We denote with $NIL$ a fixed constant of the same size as the output of $H$ (for example, a string of zeros).
 
 % TODO: define the model (e.g. accumulator's state, public verifiability, etc.)
 
@@ -125,14 +125,14 @@ Finally, for any $i \leq n$, we define $\rpred(i, n) = \pred_t(n)$ for the large
 
 In this section we present the main idea behind our new construction for an additive accumulator.
 
-Let $R_k$ be the value of the accumulator after the $k$-th element $x_k$ is added. We consider schemes where $R_k$ is defined as a commitment to the value of $x_k$, together with the value of some subset of previous accumulators $\{R_l\}_{l \in P_k}$, where $P_k \subseteq [1, k-1]$. Therefore, once $R_k$ is known, a witness for some element $x_j$ with $j < k$ can be produced by opening the commitment for $R_k$ itself to prove the values of $x_k$ and $R_{k'}$ for an appropriately chosen $k' \in P_k$, and concatenating it with the witness for $x_j$ starting from $R_{k'}$.
+Let $R_k$ be the value of the accumulator after the $k$-th element $x_k$ is added. We consider schemes where $R_k$ is defined as a commitment to the value of $x_k$, together with the value of some subset of previous accumulators $\{R_l\}_{l \in P_k}$, where $P_k \subseteq [0, k-1]$. Therefore, once $R_k$ is known, a witness for some element $x_j$ with $j < k$ can be produced by opening the commitment for $R_k$ itself to prove the values of $x_k$ and $R_{k'}$ for an appropriately chosen $k' \in P_k$, and concatenating it with the witness for $x_j$ starting from $R_{k'}$.
 
-In the graph that has a node for each $R_j$, and a directed arch from $R_j$ to $R_i$ if $i \in P_j$, building a witness for some element $x_j$ amounts to finding a path from the current accumulator's node $R_k$ to the node corresponding to $R_j$, and revealing all that is necessary to verify the chain of commitments; by rebuilding the same path, one can verify such a witness. Of course, it is best to find a path that is as short as possible. 
+In the graph that has a node for each $R_j$, and a directed arc from $R_j$ to $R_i$ if $i \in P_j$, building a witness for some element $x_j$ amounts to finding a path from the current accumulator's node $R_k$ to the node corresponding to $R_j$, and revealing all that is necessary to verify the chain of commitments; by rebuilding the same path, one can verify such a witness. Of course, it is best to find a path that is as short as possible. 
 
 The most trivial such scheme is obtained by setting $P_k := \{k - 1\}$ for each $k > 1$, obtaining a chain of commitments. This is not an interesting accumulator, though, as the length of the witness is $O(k - j)$.
 
 A more interesting construction can be obtained by choosing
-$$P_k := \{R_{k-1}, R_{k-2}, R_{k-4}, \dots, R_{k-2^i} \dots \}$$
+$$P_k := \{k-1, k-2, k-4, \dots, k-2^i, \dots \}$$
 
 \begin{figure}[h!]
 \centering
@@ -145,32 +145,32 @@ $$P_k := \{R_{k-1}, R_{k-2}, R_{k-4}, \dots, R_{k-2^i} \dots \}$$
 \noindent As $|P_k| = \left\lceil \log k \right\rceil$, it is straightforward to obtain a construction with poly-logarithmic witness size, by always revealing $R_{k - 2^i}$ where $i$ is chosen so that $k - 2^i$ is the smallest number that is bigger than or equal to the target $j$. This construction presents a major drawback:
 the size of the accumulator's state grows linearly in $k$, and any party that wishes to verify that updates are correct needs to replicate the same state. In the following sections we present our constructions where we address this problem by carefully choosing $P_k$. %Moreover, the sets $P_k$ and $P_{k - 1}$ do not share many common elements, making it impossible to generate $R_k$ with an amount of work that is less than the size of $P_k$ itself. In the next two sections, we present two constructions that address these drawbacks.
 
-A crucial idea in all our construction is the following observation: for any fixed integer $d > 1$, the largest multiple of $d$ not bigger than $k+1$ is equal to the highest multiple of $d$ not larger than $k$, \emph{unless} $k+1$ itself is a multiple of $d$.
+A crucial idea in all our constructions is the following observation: for any fixed integer $d > 1$, the largest multiple of $d$ not bigger than $k+1$ is equal to the highest multiple of $d$ not larger than $k$, \emph{unless} $k+1$ itself is a multiple of $d$.
 
-Therefore, we use as `hook' to the past history of the accumulator the largest $k' \leq k$ that is divisible by $2^i$ but not divisible by $2^{i+1}$. We do this for each $i$ such that $2^i \leq k$, obtaining a set of $\left\lfloor \log n \right\rfloor$ hashes that are stored in the state of the accumulator. Crucially, when a new element $x_{k + 1}$ is added, only one of these hooks need to be updated, corresponding to the highest power of two that divides $k + 1$.
+Therefore, we use as `hook' to the past history of the accumulator the largest $k' \leq k$ that is divisible by $2^i$ but not divisible by $2^{i+1}$. We do this for each $i$ such that $2^i \leq k$, obtaining a set of $\left\lfloor \log k \right\rfloor + 1$ hashes that are stored in the state of the accumulator. Crucially, when a new element $x_{k + 1}$ is added, only one of these hooks needs to be updated, corresponding to the highest power of two that divides $k + 1$.
 
 \section{First scheme: smart back-links}\label{sec:simple_accumulator}
-In our first construction, we choose $P_k = \{k - 1, \pred(k)\}$, using the notation of Section~\ref{sec:introduction}\footnote{If $k$ is odd, $\pred(k) = k - 1$, hence it is redundant to commit to both values; we ignore such optimizations for the sake of simplicity.}.
+In our first construction, we choose $P_k = \{k - 1, \pred(k)\}$, using the notation of Section~\ref{sec:intuition}\footnote{If $k$ is odd, $\pred(k) = k - 1$, hence it is redundant to commit to both values; we ignore such optimizations for the sake of simplicity.}.
 
 \begin{figure}[h!]
 \centering
 \includegraphics[width=\textwidth]{acc1.eps}
-\caption{Representation of the commitments of our construction for the accumulator's values $R_{16}$ to $R_{27}$. Each $R_i$ also commits to the $R_{i-1}$, but the arrow is omitted for simplicity; for even values of $i$, $R_i$ also commits to $R_{\pred(i)}$.}
+\caption{Representation of the commitments of our construction for the accumulator's values $R_{16}$ to $R_{27}$. Each $R_i$ also commits to $R_{i-1}$, but the arrow is omitted for simplicity; for even values of $i$, $R_i$ also commits to $R_{\pred(i)}$.}
 \label{fig:acc1}
 \end{figure}
 
-The public state of our accumulator contains a counter $k$, initially set to $0$, and an array $S$. We assume that $S[i] = 0$ by default for every integer $i$, until $S[i]$ is assigned a different value. The value of $k$ is the number of elements that were added to the accumulator from the beginning.
+The public state of our accumulator contains a counter $k$, initially set to $0$, and an array $S$. We assume that $S[i] = NIL$ by default for every integer $i$, until $S[i]$ is assigned a different value. The value of $k$ is the number of elements that were added to the accumulator from the beginning.
 
-At any point in time, we maintain the following invariant: $S[i]$ for a non-negative $i$ is the value of the accumulator when the largest $k' \leq k$ was inserted with the property that $k'$ is divisible by $2^i$, but not divisible by $2^{i+1}$; $S[i] = 0$ if no such number exists.
+At any point in time, we maintain the following invariant: $S[i]$ for a non-negative $i$ is the value of the accumulator when the largest $k' \leq k$ was inserted with the property that $k'$ is divisible by $2^i$, but not divisible by $2^{i+1}$; $S[i] = NIL$ if no such number exists.
 
 In particular, the current accumulator $R_k$ after $x_k$ was added is always the value stored in $S[\zeros(k)]$; we call $R_k$ the value of the accumulator after the $k$-th element is added. In order to simplify the notation, we also define $R_0 = NIL$.
 
-Only the first $O\left(\left\lfloor \log k \right\rfloor\right)$ elements of $S$ can be non-zero, so no other element needs to be stored as part of the public state of the accumulator.
+Only the first $O\left(\left\lfloor \log k \right\rfloor\right)$ elements of $S$ can differ from $NIL$, so no other element needs to be stored as part of the public state of the accumulator.
 
 The accumulator's operator (or anyone that wishes to produce witnesses) needs to also store the value $R_k$ of the accumulators for each $k$. %We remark that a party that is only interested in providing a witness for a specific value $x_{k'}$ only needs to record an amount of state proportional to the witness size, and it does not require anything other than state of the accumulator before $x_{k'}$ was added.
 
 \paragraph{Element insertion}
-In order to add the $k$-th element $x_k$, the accumulator's operator computes $R_k$ as produces a new commitment (by hashing) to the concatenation of $H(x_k)$, $R_{k - 1}$ and $R_{\pred(k)}$.
+In order to add the $k$-th element $x_k$, the accumulator's operator computes $R_k$ as a new commitment (by hashing) to the concatenation of $x_k$, $R_{k - 1}$ and $R_{\pred(k)}$.
 
 The resulting hash is stored in $S[\zeros(k)]$, which is the new accumulator's root.
 
@@ -179,18 +179,18 @@ The resulting hash is stored in $S[\zeros(k)]$, which is the new accumulator's r
 \DontPrintSemicolon
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{Add}}
 \printlcs{$x$}\\
- $k$ $\gets$ k + 1\;
+ $k \gets k + 1$\;
  $prev$ $\gets$ S[$\zeros(k - 1)$]\;
- $parent$ $\gets$ S[$\zeros(\operatorname{pred(k)}$]\;
+ $parent$ $\gets$ $R_0$ if $\pred(k) = 0$, otherwise S[$\zeros(\pred(k))$]\;
  S[$\zeros(k)$] $\gets$ H($x || prev || parent$) \;
  \caption{Inserting element $x$}
  \label{algo:simple_add}
 \end{algorithm}
 \vspace{14pt}
 
-Once the $k$-th element $x$ is inserted in the accumulator, we assume that the operator stores $R_k$ and $x_k$ forever if it needs to be able to produce proofs of membership. Note that storing $R_k$ is only needed to produce proofs of membership.
+Once the $k$-th element $x_k$ is inserted in the accumulator, we assume that the operator stores $R_k$ and $x_k$ forever if it needs to be able to produce proofs of membership.
 
-Observe that the value of $prev$ in the algorithm above is equal to $R_{k - 1}$, while the value of $parent$ equals $R_{\pred(k)}$. Therefore it is always the case that:
+Observe that the value of $prev$ in the algorithm above is equal to $R_{k - 1}$, while the value of $parent$ equals $R_{\pred(k)}$; the case $\pred(k) = 0$ is handled separately because, once $x_1$ has been added, $S[\zeros(0)] = S[0]$ is no longer equal to $R_0$. Therefore it is always the case that:
 
 \[
   R_k = H(x_k || R_{k - 1} || R_{\pred(k)})
@@ -200,11 +200,11 @@ Observe that the value of $prev$ in the algorithm above is equal to $R_{k - 1}$,
 
 Given the value of $R_i$ for some $i$, the operator can generate a membership witness of the value of $x_j$, for any $0 < j \leq i$. 
 
-We define $\pi_i = (x_i, R_{i - 1}, R_{\pred(i)})$. Note that $\pi$ is the opening of the commitment $R_k$.
+We define $\pi_i = (x_i, R_{i - 1}, R_{\pred(i)})$. Note that $\pi_i$ is the opening of the commitment $R_i$.
 
-If $j = i$, the witness consists of the values of $R_{i-1}$ and $R_{\pred(i)}$, necessary to open the commitment for the accumulator $R_i$.
+If $j = i$, the witness consists of the values of $x_i$, $R_{i-1}$ and $R_{\pred(i)}$, necessary to open the commitment for the accumulator $R_i$.
 
-If $j < i$, then we recursively generate the witness starting from either $R_{i - 1}$ or $R_{\pred(i)}$, whichever is ``most convenient''. That is, we use always use the witness for $R_{\pred(i)}$, unless $\pred(i) < j$; in that case, we concatenate $\pi_i$ with the witness for $R_{i - 1}$.
+If $j < i$, then we recursively generate the witness starting from either $R_{i - 1}$ or $R_{\pred(i)}$, whichever is ``most convenient''. That is, we always use the witness for $R_{\pred(i)}$, unless $\pred(i) < j$; in that case, we concatenate $\pi_i$ with the witness for $R_{i - 1}$.
 
 \vspace{14pt}
 \begin{algorithm}[H]
@@ -232,7 +232,7 @@ Remark: the above algorithm generates the witness for element $x_j$, starting fr
 
 \paragraph{Witness verification}
 
-Given a witness $\pi$ for the value of $x_j$ given the value of $R_i$, for some positive $j \leq i$, the verifier first checks that the hash of the concatenation of the first three elements of $\pi$ is indeed $R_i$. Let $\pi'$ be equal to $\pi$ after removing the first $3$ elements of $\pi$, and let $x$, $P$, $Q$ the first three elements of $\pi$, respectively. Then:
+Given a witness $\pi$ for the value of $x_j$ given the value of $R_i$, for some positive $j \leq i$, the verifier first checks that the hash of the concatenation of the first three elements of $\pi$ is indeed $R_i$. Let $\pi'$ be equal to $\pi$ after removing the first $3$ elements of $\pi$, and let $x'$, $P$, $Q$ be the first three elements of $\pi$, respectively. Then:
 \begin{itemize}
 \item If $j = i$, it checks that the first element of $\pi$ is indeed $x_j$.
 \item If $j < i$ and $\pred(i) < j$, it recursively verifies that $\pi'$ is a valid proof of the value of $x_j$ given that the value of $R_{i - 1}$ is $P$.
@@ -246,7 +246,7 @@ Given a witness $\pi$ for the value of $x_j$ given the value of $R_i$, for some 
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{VerMem}}
 \printlcs{$R_i, i, j, \pi, x$}\\
 \Indp
- Parse $w$ as $x', P, Q, w'$, where $x', P, Q$ are the first three elements of $\pi$, and $\pi'$ is the rest of the list.\\
+ Parse $\pi$ as $x', P, Q, \pi'$, where $x', P, Q$ are the first three elements of $\pi$, and $\pi'$ is the rest of the list.\\
  \If{$H(x' || P || Q) \neq R_i$}{
    \Return 0
  }
@@ -264,7 +264,7 @@ Given a witness $\pi$ for the value of $x_j$ given the value of $R_i$, for some 
 \end{algorithm}
 \vspace{14pt}
 
-Similarly to the witness generation function, the \textsc{VerMem} verifies that $\pi$ is a valid proof that the given element $x$ is indeed element the $j$-th element added to the accumulator, given that the accumulator's value for some $i \geq j$ is $R_i$. To verify a proof against the current accumulator after $k$ elements have been added, one calls the \textsc{VerMem} function with first parameters $R_k$ and $k$, respectively.
+Similarly to the witness generation function, \textsc{VerMem} verifies that $\pi$ is a valid proof that the given element $x$ is indeed the $j$-th element added to the accumulator, given that the accumulator's value for some $i \geq j$ is $R_i$. To verify a proof against the current accumulator after $k$ elements have been added, one calls the \textsc{VerMem} function with first parameters $R_k$ and $k$, respectively.
 
 \paragraph{Witness update}
 
@@ -285,7 +285,7 @@ More precisely, the size of the proof for element $n-k$ is $O\left(\log n \log k
 
 \section{Second scheme: Merkleized back-links}\label{sec:smart_accumulator}
 
-In this section we sketch the modifications to the above scheme to obtain a different trade-off in running time; namely, we modify the commitment for the $k$-th element to include the roots for $O(\log n)$ previous elements instead of one. This will allow to obtain proof size $O(\log n \log \log n)$, at the cost of a slightly worse insertion cost $O(\log \log n)$.
+In this section we sketch the modifications to the above scheme to obtain a different trade-off in running time; namely, we modify the commitment for the $k$-th element to include the roots for $O(\log n)$ previous elements instead of one. This will allow one to obtain proof size $O(\log n \log \log n)$, at the cost of a slightly worse insertion cost $O(\log \log n)$.
 
 \begin{sloppypar}
 The main observation is that since $\pred(k)$ is the number obtained by zero-ing the least significant 1 of $k$, in the above construction we end up revealing a sequence of past commitments corresponding to the sequence $\pred(k), \pred(\pred(k)), \dots$ and so on, until we reach a number $k'$ such that $\pred(k')$ is too small. Moreover, observe that all the commitments in the sequence $R_k, R_{\pred(k)}, \dots, R_{k'}$ are indeed available as elements of the array $S$.
@@ -293,11 +293,11 @@ The main observation is that since $\pred(k)$ is the number obtained by zero-ing
 
 Based on these observations, we modify the above construction as follows:
 \begin{itemize}
-    \item The accumulator's operator stores and maintains in its state the entire Merkle tree that has the elements of the array $S$ as leafs; let $M_k$ be the value in the root of this Merkle tree after $k$ elements have been added (we also define $M_0 = NIL$).
+    \item The accumulator's operator stores and maintains in its state the entire Merkle tree that has the elements of the array $S$ as leaves; let $M_k$ be the value in the root of this Merkle tree after $k$ elements have been added (we also define $M_0 = NIL$).
     \item We define $R_k := H(x_k || M_{k - 1})$, in order to commit to both the element $x_k$ and the state of the whole array $S$ prior to the insertion of $x_k$.
 \end{itemize}
 
-As the size of the array $S$ is $\left\lfloor \log k \right\rfloor$, it follows that it is possible to reveal a specific leaf of the Merkle tree by revealing $O(\log \log k)$ hashes. This allows to modify the witness generation (and similarly the witness verification) algorithm as follows: when $\pred(i) \geq j$, instead of recurring over $\pred(i)$, we recur over $\pred_t(i)$ for the largest $t$ such that $\pred_t(i) \geq j$.
+As the size of the array $S$ is $\left\lfloor \log k \right\rfloor + 1$, it follows that it is possible to reveal a specific leaf of the Merkle tree by revealing $O(\log \log k)$ hashes. This allows one to modify the witness generation (and similarly the witness verification) algorithm as follows: instead of recurring over $\pred(i)$ or $i - 1$, we recur over $\rpred(j, i - 1)$, that is, over $\pred_t(i - 1)$ for the largest $t$ such that $\pred_t(i - 1) \geq j$.
 
 The cost of updating the Merkle tree when an element of the array $S$ is modified (or appended) is $O(\log \log k)$ as well, since only the hashes from a leaf to the root need to be recomputed by the accumulator operator.
 
@@ -307,7 +307,7 @@ The accumulator manager keeps an additive Merkle Tree that is initially empty. S
 
 \paragraph{Element insertion}
 
-Adding an element is very similar to algorithm~\ref{algo:simple_add}, the only substantial difference being that the array $S$ is replaced with an additive Merkle tree that contains as leafs exactly the same elements that the array $S$ stored in the first construction. The value of the accumulator is computed as $accValue$ and is always equal to the leaf of the MerkleTree with index $\zeros(k)$.
+Adding an element is very similar to Algorithm~\ref{algo:simple_add}, the only substantial difference being that the array $S$ is replaced with an additive Merkle tree that contains as leaves exactly the same elements that the array $S$ stored in the first construction. The value of the accumulator is computed as $accValue$ and is always equal to the leaf of the MerkleTree with index $\zeros(k)$.
 
 \vspace{14pt}
 \begin{algorithm}[H]
@@ -315,7 +315,7 @@ Adding an element is very similar to algorithm~\ref{algo:simple_add}, the only s
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{Add}}
 \printlcs{$x$}\\
  $M$ $\gets merkleTree$.root\;
- $k$ $\gets$ k + 1\;
+ $k \gets k + 1$\;
  $accValue$ $\gets$ H($x || M$)\;
  merkleTree.set($\zeros(k), accValue)$\;
  \caption{Inserting element $x$}
@@ -347,7 +347,7 @@ A prover that only wishes to provide proof for an element $i$ does not need to s
  \If{$i > j$}{
    $i' \gets \rpred(j, i - 1)$\\
    $merkleProof \gets merkleTree_{i - 1}.proveLeaf(\zeros(i'))$\\
-   $w \gets w || merkleProof ||$ \textsc{MemWitCreate}($i', j$)\\
+   $\pi \gets \pi || R_{i'} || merkleProof ||$ \textsc{MemWitCreate}($i', j$)\\
  }
  \Return $\pi$
  \caption{Generating a witness for $x_j$ starting from $i$}
@@ -357,7 +357,7 @@ A prover that only wishes to provide proof for an element $i$ does not need to s
 
 \paragraph{Witness verification}
 
-The algorithm for a witness verification mirrors Algorithm~\ref{algo:smart_memwitcreate}: it first verifies that the first two elements of the witness correctly hash to the expected value. The second element of the witness must be the Merkle root of the tree after $x_{i-1}$ was inserted; therefore, if $i \neq j$, the Merkle proof for the appropriate leaf which contains $R_{i'}$ to the $i' = \rpred(i-1, j)$ is verified; the remaining part of the witness is a must be a correct witness for $x_j$ starting from the value of $R_{i'}$, which is then verified recursively.
+The algorithm for a witness verification mirrors Algorithm~\ref{algo:smart_memwitcreate}: it first verifies that the first two elements of the witness correctly hash to the expected value. The second element of the witness must be the Merkle root of the tree after $x_{i-1}$ was inserted; therefore, if $i \neq j$, the Merkle proof for the appropriate leaf, which contains $R_{i'}$ for $i' = \rpred(j, i-1)$, is verified; the remaining part of the witness must be a correct witness for $x_j$ starting from the value of $R_{i'}$, which is then verified recursively.
 
 The pseudocode in Algorithm~\ref{algo:smart_vermem} describes the idea in more detail.
 
@@ -375,16 +375,16 @@ The pseudocode in Algorithm~\ref{algo:smart_vermem} describes the idea in more d
  \eIf{$i = j$}{
    \leIf{$x = x'$}{\Return 1}{\Return 0}
  }{
-   $i' \gets \rpred(i - 1, j)$\\
+   $i' \gets \rpred(j, i - 1)$\\
    $leafIndex \gets \zeros(i')$\\
    Parse $\pi'$ as $L$, $\pi_M$, $\pi''$, where $L$ is one hash, $\pi_M$ is a Merkle proof for $L$, and $\pi''$ is the rest of the list.\\
-   \eIf{\textsc{merkleProofVerify}$(M$, $L$, $leafIndex$, $\pi_M)$ = 1}{
+   \eIf{\textsc{MerkleProofVerify}$(M$, $L$, $leafIndex$, $1 + \lfloor \log(i - 1) \rfloor$, $\pi_M)$ = 1}{
      \Return \textsc{VerMem}($L$, $i'$, $j$, $\pi''$, $x$)\\
    }{
      \Return 0\\
    }
  }
- \caption{Verifying that $w$ is a valid proof that $x_j = x$, given $R_i$.}
+ \caption{Verifying that $\pi$ is a valid proof that $x_j = x$, given $R_i$.}
  \label{algo:smart_vermem}
 \end{algorithm}
 \vspace{14pt}
@@ -393,7 +393,7 @@ The pseudocode in Algorithm~\ref{algo:smart_vermem} describes the idea in more d
 
 
 \begin{theorem}
-There is an additive accumulator that has with insertion cost $O(\log \log n)$ and proof size $O(\log n \log \log n)$ for an accumulator with $n$ elements. The cost of a witness update is $O(\log \log n)$.
+There is an additive accumulator with insertion cost $O(\log \log n)$ and proof size $O(\log n \log \log n)$ for an accumulator with $n$ elements. The cost of a witness update is $O(\log \log n)$.
 \end{theorem}
 
 \begin{remark}
@@ -417,31 +417,31 @@ The author would like to thank Chris Buckland, Sergi Delgado Segura and Patrick 
 \appendix
 \section{Dynamic Merkle Trees} \label{sec:merkle_trees}
 
-Originally proposed in \cite{M80}, Merkle trees (also called \emph{hash trees}) allow to succinctly commit to a large set $S$ while still being able to produce short proofs of membership (with size logarithmic in $|S|$) that can be readily verified with only the knowledge of a single hash (the \emph{Merkle root}). While the initial construction was for a static set $S$, it is a versatile construction that has been adapted to a number of dynamic settings as well, where the set $S$ can be modified over time. See for example the works of \cite{NN00}, \cite{AGT01}, \cite{CW11}, \cite{MHKS14} and many others.
+Originally proposed in \cite{M80}, Merkle trees (also called \emph{hash trees}) allow one to succinctly commit to a large set $S$ while still being able to produce short proofs of membership (with size logarithmic in $|S|$) that can be readily verified with only the knowledge of a single hash (the \emph{Merkle root}). While the initial construction was for a static set $S$, it is a versatile construction that has been adapted to a number of dynamic settings as well, where the set $S$ can be modified over time. See for example the works of \cite{NN00}, \cite{AGT01}, \cite{CW11}, \cite{MHKS14} and many others.
 
 For the sake of completeness, here we sketch a simple variation of dynamic Merkle trees that fits the requirements of the constructions in this paper.
 
-Our trees commit to an ordered zero-indexed vector $S = \{x_0, \dots, x_{k-1}\}$, and allows the following operations on $S$:
+Our trees commit to an ordered zero-indexed vector $S = \{x_0, \dots, x_{k-1}\}$, and allow the following operations on $S$:
 \begin{itemize}
     \item Change the value of the $i$-th element of $S$, where $0 \leq i < |S|$
     \item Append a new element at index $|S|$ (therefore, the size of $S$ is increased by one).
 \end{itemize}
 
-At any time, a prover (that holds $S$ in memory, together with any necessary additional value) can produce a witness $w$ of size $\log {|S|}$ that the value of element $i$ is $x_i$. A verifier can check the correctness of the proof by the knowledge of $w$, the Merkle root, and the size of $S$. % TODO: there might be a vulnerability if the size of S is not known (collision on the Merkle root).
+At any time, a prover (that holds $S$ in memory, together with any necessary additional value) can produce a witness $w$ of size $\left\lceil\log {|S|}\right\rceil$ that the value of element $i$ is $x_i$. A verifier can check the correctness of the proof by the knowledge of $w$, the Merkle root, and the size of $S$. % TODO: there might be a vulnerability if the size of S is not known (collision on the Merkle root).
 
-More formally, the $merkleTree$ used in the construction in section~\ref{sec:smart_accumulator} is defined as follows:
+More formally, the $merkleTree$ used in the construction in Section~\ref{sec:smart_accumulator} is defined as follows:
 \begin{itemize}
     \item $merkleTree.root$ is the value of the current Merkle root (or a special value $NIL$ if the tree is empty)
     \item $merkleTree.set(i, x)$, where $0 \leq i \leq |S|$ modifies the set $S$: if $i < |S|$, then the value of the element of $S$ with index $i$ is set to $x$. If $i = |S|$, then a new element with value $x$ is appended to $S$.
     \item $merkleTree.proveLeaf(i)$, where $0 \leq i < |S|$ returns the witness for the element with index $i$.
-    \item \textsc{MerkleProofVerify}$(M, x, i, w)$: given a hash $M$ and an element $x$, returns $1$ if $w$ is a valid witness that the tree with Merkle root $M$ has $x$ as element with index $i$; returns $0$ otherwise.
+    \item \textsc{MerkleProofVerify}$(M, x, i, n, w)$: given a hash $M$ and an element $x$, returns $1$ if $w$ is a valid witness that the tree with Merkle root $M$ and $n$ elements has $x$ as element with index $i$; returns $0$ otherwise.
 \end{itemize}
 
 Note that, for notational convenience, adding a new element at index $|S|$ or changing the value of an existing element are combined into the $merkleTree.set$ operation.
 
-We store a Merkle tree for a vector $S = \{x_0, \dots, x_{k-1}\}$ as a complete binary tree of depth $D := \left\lceil\log k \right\rceil$. Such a tree has $2^D \geq k$ leaf nodes, and we store each of the $k$ nodes of as the value of the first $k$ leafs of the tree, in order. Any other leaf has the special value $NIL$.
+We store a Merkle tree for a vector $S = \{x_0, \dots, x_{k-1}\}$ as a complete binary tree of depth $D := \left\lceil\log k \right\rceil$. Such a tree has $2^D \geq k$ leaf nodes, and we store each of the $k$ elements as the value of the first $k$ leaves of the tree, in order. Any other leaf has the special value $NIL$.
 
-Each internal node that has left child with value $l$ and right child with value $r$ contains $H(l|r)$, that is, the hash of the concatenation of the value of the two children. See Figure~\ref{fig:merkletree} for an example of a Merkle tree corresponding to a vector $S$ with 6 leafs.
+Each internal node that has left child with value $l$ and right child with value $r$ contains $H(l || r)$, that is, the hash of the concatenation of the value of the two children. See Figure~\ref{fig:merkletree} for an example of a Merkle tree corresponding to a vector $S$ with 6 leaves.
 
 \begin{figure}[h!]
     \begin{tikzpicture}[->,>=stealth',level/.style={sibling distance = 7cm/#1,
@@ -469,21 +469,21 @@ Each internal node that has left child with value $l$ and right child with value
     		}
     ; 
     \end{tikzpicture}
-  \caption{A depth 3 Merkle tree that contains 6 leaf nodes with values $x_0, \dotsm x_5$ and two empty nodes containing $NIL$.}
+  \caption{A depth 3 Merkle tree that contains 6 leaf nodes with values $x_0, \dots, x_5$ and two empty nodes containing $NIL$.}
   \label{fig:merkletree}
 \end{figure}
 
-When $merkleTree.set(i, x)$ is called for some $i < 2^D$, then the value of the $i$-th leaf (zero-indexed) is set to $x$; then the value of each of the $D$ ancestor of that leaf are recomputed.
+When $merkleTree.set(i, x)$ is called for some $i < 2^D$, then the value of the $i$-th leaf (zero-indexed) is set to $x$; then the value of each of the $D$ ancestors of that leaf are recomputed.
 
-When $merkleTree.set(i, x)$ is called for some $i = 2^D$, then the tree is extended by adding additional $2^D$ leafs, and then we proceed as before.
+When $merkleTree.set(i, x)$ is called for some $i = 2^D$, then the tree is extended by adding additional $2^D$ leaves, and then we proceed as before.
 
-$merkleTree.proveLeaf(i)$ and \textsc{MerkleProofVerify}$(M, x, i, w)$ work as in normal Merkle trees: $merkleTree.proveLeaf(i)$ produces the list of all the siblings of nodes in the path that goes from the $i$-th leaf (zero-indexed) to the root (excluding the root that has no sibling); symmetrically, \textsc{MerkleProofVerify}$(M, x, i, w)$ performs the same computation in reverse to check if the root hash $M$ matches the one produced with the Merkle proof.
+$merkleTree.proveLeaf(i)$ and \textsc{MerkleProofVerify}$(M, x, i, n, w)$ work as in normal Merkle trees: $merkleTree.proveLeaf(i)$ produces the list of all the siblings of nodes in the path that goes from the $i$-th leaf (zero-indexed) to the root (excluding the root that has no sibling); symmetrically, \textsc{MerkleProofVerify}$(M, x, i, n, w)$ performs the same computation in reverse to check if the root hash $M$ matches the one produced with the Merkle proof.
 
 \begin{theorem}
 The construction above has the following properties:
     \begin{itemize}
         \item the value of $merkleTree.root$ and the witness produced by executing $merkleTree.proveLeaf(i)$ for a fixed $i$ are deterministic and only depend on the current set $S$, regardless of the past changes.
-        \item the length of the witness produced by $merkleTree.proveLeaf(i)$ is at most $\left\lfloor\log {|S|}\right\rfloor$ hashes.
+        \item the length of the witness produced by $merkleTree.proveLeaf(i)$ is at most $\left\lceil\log {|S|}\right\rceil$ hashes.
         \item the computational cost of $merkleTree.set$ is $O(\log {|S|})$.
     \end{itemize}
 \end{theorem}
