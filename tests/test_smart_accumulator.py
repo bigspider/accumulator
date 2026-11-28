@@ -1,6 +1,6 @@
 import unittest
 from accumulator.common import H
-from accumulator.smart_accumulator import SmartAccumulatorFactory, SmartProver
+from accumulator.smart_accumulator import SmartAccumulator, SmartAccumulatorFactory, SmartProver, SmartVerifier
 
 from .base import BaseAccumulatorTestSuite
 
@@ -57,6 +57,24 @@ class SmartAccumulatorTestSuite(BaseAccumulatorTestSuite, unittest.TestCase):
             for j in range(1, i + 1):
                 w = prover.prove_from(i, j)
                 self.assertTrue(verifier.verify(roots[i], i, j, w, many_elements[j - 1]))
+
+    def test_prover_attached_to_non_empty_accumulator(self):
+        acc = SmartAccumulator()
+        verifier = SmartVerifier()
+        many_elements = [H(str(i)) for i in range(1, 41)]
+
+        # Add 10 elements before attaching SmartProver
+        for el in many_elements[:10]:
+            acc.add(el)
+
+        prover = SmartProver(acc)
+        for el in many_elements[10:]:
+            acc.add(el)
+
+        root = acc.get_root()
+        for j in range(11, len(many_elements) + 1):
+            w = prover.prove(j)
+            self.assertTrue(verifier.verify(root, len(acc), j, w, many_elements[j - 1]))
 
 
 if __name__ == '__main__':

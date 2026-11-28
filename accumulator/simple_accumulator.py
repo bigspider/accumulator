@@ -1,6 +1,6 @@
 from typing import List
 from .event import Event
-from .common import H, NIL, highest_divisor_power_of_2 as d, is_power_of_2, zeros, pred
+from .common import H, HASH_LEN, NIL, highest_divisor_power_of_2 as d, is_power_of_2, zeros, pred
 from .factory import AbstractAccumulatorFactory, AbstractAccumulatorManager, AbstractProver, AbstractVerifier
 
 # This module implements the simplest variant of the accumulator.
@@ -23,10 +23,10 @@ class SimpleAccumulator(AbstractAccumulatorManager):
 
     def increase_counter(self):
         """Increases the counter before adding a new element, and adds a new slot to S if necessary.
-        S is extended if k is a power of 2 before being incremented."""
-        if is_power_of_2(self.k):
-            self.S.append(None)
+        S is extended when the new k is a power of 2 greater than 1."""
         self.k += 1
+        if self.k > 1 and is_power_of_2(self.k):
+            self.S.append(None)
 
     def get_state(self, i: int) -> bytes:
         """Return the accumulator's value R_i, as long as `i` is the largest number divisible by d(i)
@@ -41,6 +41,7 @@ class SimpleAccumulator(AbstractAccumulatorManager):
 
     def add(self, x: bytes) -> bytes:
         """Insert the new element `x` into the accumulator."""
+        assert len(x) == HASH_LEN
         self.increase_counter()
 
         prev_state = self.get_state(self.k - 1)
@@ -95,23 +96,24 @@ class SimpleProver(AbstractProver):
 class SimpleVerifier(AbstractVerifier):
     def verify(self, Ri: bytes, i: int, j: int, w: List[bytes], x: bytes) -> bool:
         """
-        Verify that `w` is a valid proof that the the `j`-th element added to the accumulator is `x`,
+        Verify that `w` is a valid proof that the `j`-th element added to the accumulator is `x`,
         given that the value of the accumulator after the `i`-th element was added is `Ri`.
         """
-        assert j <= i
+        if j <= 0 or j > i:
+            return False
         if len(w) < 3:
-            print("Witness too short")
             return False
 
         x_i, R_prev, R_pred = w[0:3]
+        if len(x_i) != HASH_LEN or len(R_prev) != HASH_LEN or len(R_pred) != HASH_LEN:
+            return False
 
         # verify that H(x_i||R_prev||R_pred) == Ri
         if H(x_i + R_prev + R_pred) != Ri:
-            print("Hash did not match")
             return False
 
         if i == j:
-            return x_i == x
+            return x_i == x and len(w) == 3
         else:  # i > j
             if pred(i) >= j:
                 return self.verify(R_pred, pred(i), j, w[3:], x)

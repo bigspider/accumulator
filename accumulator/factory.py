@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 
 class AbstractAccumulatorManager(ABC):
@@ -53,7 +53,7 @@ class AbstractAccumulatorFactory(ABC):
     @abstractmethod
     def create_accumulator(
         self,
-        initial_elements: List[bytes] = []
+        initial_elements: Optional[List[bytes]] = None
     ) -> Tuple[AbstractAccumulatorManager, AbstractProver, AbstractVerifier]:
         """Creates an accumulator manager, and the corresponding prover and verifier."""
         pass

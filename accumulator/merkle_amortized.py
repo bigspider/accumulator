@@ -1,5 +1,5 @@
-from .common import NIL, H
-from typing import List
+from .common import NIL, H, HASH_LEN, ceil_lg
+from typing import List, Optional
 
 # LEGACY CODE: the Merkle trees in .merkle are more efficient, as they will sometimes have shorter proofs.
 
@@ -30,7 +30,9 @@ class MerkleTree:
     internal node is the hash of the values of the left child, concatenated to the value of the
     right child.
     """
-    def __init__(self, elements: List[bytes] = []):
+    def __init__(self, elements: Optional[List[bytes]] = None):
+        if elements is None:
+            elements = []
         self.k = len(elements)
 
         # set current capacity to the smallest power of 2 that is at least len(elements)
@@ -144,8 +146,17 @@ class MerkleTree:
 def merkle_proof_verify(root: bytes, size: int, element: bytes, index: int, proof: List[bytes]) -> bool:
     """Verify that `proof` is a valid membership proof for the statement that the leaf with
     index `index` is equal to `element` in the tree with the given Merkle `root`."""
+    if size <= 0 or not (0 <= index < size):
+        return False
+    if len(root) != HASH_LEN or len(element) != HASH_LEN:
+        return False
+    if len(proof) != ceil_lg(size):
+        return False
+
     cur_hash = element
     for h in proof:
+        if len(h) != HASH_LEN:
+            return False
         if index % 2 == 0:
             cur_hash = H(cur_hash + h)
         else:

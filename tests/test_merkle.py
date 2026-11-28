@@ -90,6 +90,11 @@ class Merkle2TestSuite(unittest.TestCase):
             else:
                 self.assertNodeEqual(node1.left, node2.left)
 
+            if node1.right is None:
+                self.assertIsNone(node2.right)
+            else:
+                self.assertNodeEqual(node1.right, node2.right)
+
     def test_add_1(self):
         merkle_tree = MerkleTree()
         self.assertEqual(len(merkle_tree), 0)
@@ -191,6 +196,28 @@ class Merkle2TestSuite(unittest.TestCase):
             p = merkle_tree.prove_leaf(i)
             for j in range(len(elements)):
                 self.assertEqual(merkle_proof_verify(merkle_tree.root, len(elements), elements[j], i, p), (i == j))
+
+    def test_verify_rejects_invalid_inputs_and_forgeries(self):
+        merkle_tree = MerkleTree(elements)
+        p0 = merkle_tree.prove_leaf(0)
+
+        # Invalid size or index returns False (does not raise)
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, 0, elements[0], 0, p0))
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, -1, elements[0], 0, p0))
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), elements[0], -1, p0))
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), elements[0], len(elements), p0))
+
+        # Empty proof with root as element must fail when size > 1
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), merkle_tree.root, 0, []))
+
+        # Truncated or extended proof must fail
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), elements[0], 0, p0[:-1]))
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), elements[0], 0, p0 + [NIL]))
+
+        # Concatenation-split forgery (non-32-byte leaf/sibling) must fail
+        forged_leaf = elements[0][:-1]
+        forged_p0 = [elements[0][-1:] + p0[0]] + p0[1:]
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), forged_leaf, 0, forged_p0))
 
 
 if __name__ == '__main__':

@@ -2,8 +2,12 @@ from accumulator.common import (
     hook_index,
     floor_lg,
     ceil_lg,
+    is_power_of_2,
     largest_power_of_2_less_than,
     highest_divisor_power_of_2,
+    zeros,
+    pred,
+    rpred,
     iroot,
     iroot_ceil,
 )
@@ -132,6 +136,35 @@ class CommonTestSuite(unittest.TestCase):
         self.assertEqual(iroot_ceil(3, 63), 4)
         self.assertEqual(iroot_ceil(3, 64), 4)
         self.assertEqual(iroot_ceil(3, 65), 5)
+
+    def test_is_power_of_2(self):
+        self.assertFalse(is_power_of_2(-2))
+        self.assertFalse(is_power_of_2(-1))
+        self.assertFalse(is_power_of_2(0))
+        self.assertTrue(is_power_of_2(1))
+        self.assertTrue(is_power_of_2(2))
+        self.assertFalse(is_power_of_2(3))
+        self.assertTrue(is_power_of_2(4))
+        self.assertFalse(is_power_of_2(6))
+        self.assertTrue(is_power_of_2(8))
+
+    def test_zeros(self):
+        self.assertEqual(zeros(0), 0)
+        self.assertEqual(zeros(1), 0)
+        self.assertEqual(zeros(2), 1)
+        self.assertEqual(zeros(3), 0)
+        self.assertEqual(zeros(4), 2)
+        self.assertEqual(zeros(6), 1)
+        self.assertEqual(zeros(24), 3)
+        self.assertEqual(zeros(88), 3)
+
+    def test_rpred(self):
+        for n in range(1, 129):
+            for m in range(1, n + 1):
+                expected = n
+                while pred(expected) >= m:
+                    expected = pred(expected)
+                self.assertEqual(rpred(n, m), expected)
 
 
 if __name__ == '__main__':

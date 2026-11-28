@@ -70,3 +70,50 @@ class BaseAccumulatorTestSuite:
 
             result = verifier.verify(acc.get_root(), len(acc), j, w, elements[j-1])
             self.assertTrue(result)
+
+    def test_verify_rejects_wrong_element_and_index(self):
+        acc, prover, verifier = self.get_instances()
+        for el in elements:
+            acc.add(el)
+
+        root = acc.get_root()
+        n = len(acc)
+        w = prover.prove(2)
+
+        # Wrong element
+        self.assertFalse(verifier.verify(root, n, 2, w, elements[0]))
+        self.assertFalse(verifier.verify(root, n, 2, w, H("not in accumulator")))
+        # Invalid indices
+        self.assertFalse(verifier.verify(root, n, 0, w, elements[0]))
+        self.assertFalse(verifier.verify(root, n, -1, w, elements[0]))
+        self.assertFalse(verifier.verify(root, n, n + 1, w, elements[0]))
+        # Wrong root
+        self.assertFalse(verifier.verify(H("wrong root"), n, 2, w, elements[1]))
+
+    def test_verify_rejects_truncated_and_trailing_witness(self):
+        acc, prover, verifier = self.get_instances()
+        for el in elements:
+            acc.add(el)
+
+        root = acc.get_root()
+        n = len(acc)
+        for j in (1, n):
+            w = prover.prove(j)
+            # Every truncated prefix must cleanly return False (never raise IndexError)
+            for cut in range(len(w)):
+                self.assertFalse(verifier.verify(root, n, j, w[:cut], elements[j - 1]))
+            # Trailing garbage must be rejected
+            self.assertFalse(verifier.verify(root, n, j, w + [H("extra")], elements[j - 1]))
+
+    def test_verify_rejects_concatenation_split_forgery(self):
+        acc, prover, verifier = self.get_instances()
+        for el in elements:
+            acc.add(el)
+
+        root = acc.get_root()
+        n = len(acc)
+        w = prover.prove(n)
+        # Shift 1 byte from w[0] (x_n) into w[1] so w[0] + w[1] (+ ...) hashes identically
+        forged_x = w[0][:-1]
+        forged_w = [forged_x, w[0][-1:] + w[1]] + w[2:]
+        self.assertFalse(verifier.verify(root, n, n, forged_w, forged_x))

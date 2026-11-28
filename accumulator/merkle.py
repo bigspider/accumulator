@@ -1,5 +1,5 @@
-from .common import H, NIL, is_power_of_2, ceil_lg, largest_power_of_2_less_than
-from typing import List
+from .common import H, HASH_LEN, NIL, is_power_of_2, ceil_lg, largest_power_of_2_less_than
+from typing import List, Optional
 
 
 # root is the only node with parent == None
@@ -61,7 +61,7 @@ class MerkleTree:
     - If a subtree has n > 1 leaves, then the left subchild is a complete subtree with p leaves, where p is the largest
       power of 2 smaller than n.
     """
-    def __init__(self, elements: List[bytes] = []):
+    def __init__(self, elements: Optional[List[bytes]] = None):
         if elements:
             self.leaves = [Node(None, None, None, el) for el in elements]
             self.root_node = make_tree(self.leaves, 0, len(elements))
@@ -181,7 +181,6 @@ def get_directions(size: int, index: int) -> List[bool]:
             index -= mask
         else:
             size = mask
-        mask //= 2
 
     return directions
 
@@ -193,13 +192,19 @@ def get_proof_size(size: int, index: int):
 def merkle_proof_verify(root: bytes, size: int, element: bytes, index: int, proof: List[bytes]) -> bool:
     """Verify that `proof` is a valid membership proof for the statement that the leaf with
     index `index` is equal to `element` in the tree with the given Merkle `root`."""
-    cur_hash = element
-    directions = get_directions(size, index)
+    if size <= 0 or not (0 <= index < size):
+        return False
+    if len(root) != HASH_LEN or len(element) != HASH_LEN:
+        return False
 
+    directions = get_directions(size, index)
     if len(proof) != len(directions):
         return False  # wrong proof size
 
+    cur_hash = element
     for h in proof:
+        if len(h) != HASH_LEN:
+            return False
         if directions.pop() is False:
             cur_hash = H(cur_hash + h)
         else:

@@ -1,7 +1,7 @@
 from typing import List, Callable
 from .event import Event
 from .merkle import MerkleTree, get_proof_size, merkle_proof_verify
-from .common import H, NIL, is_power_of_2, zeros
+from .common import H, HASH_LEN, NIL, is_power_of_2, zeros
 from .factory import AbstractAccumulatorFactory, AbstractAccumulatorManager, AbstractProver, AbstractVerifier
 
 # This module implements the generalized, parameterized variant of the simple accumulator.
@@ -26,10 +26,10 @@ class GeneralizedAccumulator(AbstractAccumulatorManager):
 
     def increase_counter(self):
         """Increases the counter before adding a new element, and adds a new slot to S if necessary.
-        S is extended if k is a power of 2 before being incremented."""
-        if is_power_of_2(self.k):
-            self.S.append(None)
+        S is extended when the new k is a power of 2 greater than 1."""
         self.k += 1
+        if self.k > 1 and is_power_of_2(self.k):
+            self.S.append(None)
 
     def get_state(self, i: int) -> bytes:
         """Return the accumulator's value R_i, as long as `i` is the largest number divisible by d(i)
@@ -44,6 +44,7 @@ class GeneralizedAccumulator(AbstractAccumulatorManager):
 
     def add(self, x: bytes) -> bytes:
         """Insert the new element `x` into the accumulator."""
+        assert len(x) == HASH_LEN
         self.increase_counter()
 
         prev_states = [self.get_state(x) for x in self.get_representatives(self.k)]
@@ -110,26 +111,24 @@ class GeneralizedVerifier(AbstractVerifier):
 
     def verify(self, Ri: bytes, i: int, j: int, w: List[bytes], x: bytes) -> bool:
         """
-        Verify that `w` is a valid proof that the the `j`-th element added to the accumulator is `x`,
+        Verify that `w` is a valid proof that the `j`-th element added to the accumulator is `x`,
         given that the value of the accumulator after the `i`-th element was added is `Ri`.
         """
-        assert j <= i
-
-        representatives = self.get_representatives(i)
-
+        if j <= 0 or j > i:
+            return False
         if len(w) < 2:
-            print("Witness too short")
             return False
 
         x_i, mt_root = w[0:2]
+        if len(x_i) != HASH_LEN or len(mt_root) != HASH_LEN:
+            return False
 
         # verify that the hash of x_i concatenated to all the representatives equals Ri
         if H(x_i + mt_root) != Ri:
-            print("Hash did not match")
             return False
 
         if i == j:
-            return x_i == x
+            return x_i == x and len(w) == 2
         else:  # i > j
             # find the index of the smallest representative that is >= j
             representatives = self.get_representatives(i)
@@ -139,13 +138,14 @@ class GeneralizedVerifier(AbstractVerifier):
 
             merkle_tree_size = len(representatives)
             merkle_proof_size = get_proof_size(merkle_tree_size, next_repr_index)
+            if len(w) < 3 + merkle_proof_size:
+                return False
 
             leaf = w[2]
             merkle_proof = w[3:3 + merkle_proof_size]
             w_rest = w[3 + merkle_proof_size:]
 
             if not merkle_proof_verify(mt_root, merkle_tree_size, leaf, next_repr_index, merkle_proof):
-                print("Merkle proof failed")
                 return False
 
             return self.verify(leaf, representatives[next_repr_index], j, w_rest, x)

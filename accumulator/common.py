@@ -1,7 +1,8 @@
 import hashlib
 from typing import Union
 
-NIL = bytes([0] * 32)
+HASH_LEN = 32
+NIL = bytes([0] * HASH_LEN)
 
 
 def highest_divisor_power_of_2(n: int) -> int:
@@ -30,7 +31,7 @@ def ceil_lg(n: int) -> int:
 
 
 def is_power_of_2(n: int) -> bool:
-    return n & (n - 1) == 0
+    return n > 0 and (n & (n - 1) == 0)
 
 
 def largest_power_of_2_less_than(n: int) -> int:
@@ -46,6 +47,8 @@ def largest_power_of_2_less_than(n: int) -> int:
 def zeros(n: int) -> int:
     """Return the number of trailing zeros in the binary representation of n.
     Return 0 if n == 0."""
+    if n == 0:
+        return 0
 
     result = 0
     while n & 1 == 0:
@@ -62,11 +65,13 @@ def pred(n: int) -> int:
 
 
 def rpred(n: int, m: int) -> int:
-    """For integers n > m > 0, return the largest number not smaller than m that can be obtained by
+    """For integers n >= m > 0, return the largest number not smaller than m that can be obtained by
     progressively zero-ing the least significant 1 digit in the binary representation of n."""
-    while pred(n) >= m:
-        n = pred(n)
-    return n
+    if n == m:
+        return n
+    r = (n ^ m).bit_length() - 1
+    k = (n >> r) << r
+    return pred(k) if pred(k) == m else k
 
 
 def hook_index(n: int, t: int) -> int:

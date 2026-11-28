@@ -139,6 +139,25 @@ class MerkleTestSuite(unittest.TestCase):
             for j in range(len(elements)):
                 self.assertEqual(merkle_proof_verify(merkle_tree.root, len(merkle_tree), elements[j], i, p), (i == j))
 
+    def test_verify_rejects_invalid_inputs_and_forgeries(self):
+        merkle_tree = MerkleTree(elements)
+        p0 = merkle_tree.prove_leaf(0)
+
+        # Empty proof with root as element must fail
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), merkle_tree.root, 0, []))
+        # Out-of-range index (padding NIL leaf) must fail
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), NIL, len(elements), merkle_tree.prove_leaf(len(elements))))
+        # Invalid size or index
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, 0, elements[0], 0, []))
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), elements[0], -1, p0))
+        # Truncated or extended proof
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), elements[0], 0, p0[:-1]))
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), elements[0], 0, p0 + [NIL]))
+        # Concatenation-split forgery
+        forged_leaf = elements[0][:-1]
+        forged_p0 = [elements[0][-1:] + p0[0]] + p0[1:]
+        self.assertFalse(merkle_proof_verify(merkle_tree.root, len(elements), forged_leaf, 0, forged_p0))
+
 
 if __name__ == '__main__':
     unittest.main()

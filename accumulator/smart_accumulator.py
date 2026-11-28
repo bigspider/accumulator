@@ -1,7 +1,7 @@
 from typing import List
 from .event import Event
 from .factory import AbstractAccumulatorFactory, AbstractAccumulatorManager, AbstractProver, AbstractVerifier
-from .common import H, NIL, zeros, pred, rpred, hook_index, floor_lg
+from .common import H, HASH_LEN, NIL, zeros, pred, rpred, hook_index, floor_lg
 from .merkle import MerkleTree, merkle_proof_verify, get_proof_size
 
 # This module implements the second construction of the accumulator.
@@ -40,6 +40,7 @@ class SmartAccumulator(AbstractAccumulatorManager):
         """
         Insert the new element `x` into the accumulator.
         """
+        assert len(x) == HASH_LEN
 
         M_k_1 = self.S.root
 
@@ -96,7 +97,7 @@ class SmartProver(AbstractProver):
                 S.append(self.R[idx])
             else:
                 # unchanged since the creation of this Prover; copy value from the initial_S
-                S.append(self.initial_S[zeros(idx)])
+                S.append(self.initial_S.get(zeros(idx)))
 
         return MerkleTree(S)
 
@@ -110,8 +111,8 @@ class SmartProver(AbstractProver):
         the i-th element was added.
         """
 
-        assert self.initial_k <= j <= i
-        assert i in self.elements and i - 1 in self.R and pred(i) in self.R
+        assert self.initial_k < j <= i
+        assert i in self.elements
 
         # Build the Merkle tree for i - 1
         M_prev = self.make_tree(i - 1)
@@ -132,36 +133,38 @@ class SmartProver(AbstractProver):
 class SmartVerifier(AbstractVerifier):
     def verify(self, Ri: bytes, i: int, j: int, w: List[bytes], x: bytes) -> bool:
         """
-        Verify that `w` is a valid proof that the the `j`-th element added to the accumulator is `x`,
+        Verify that `w` is a valid proof that the `j`-th element added to the accumulator is `x`,
         given that the value of the accumulator after the `i`-th element was added is `Ri`.
         """
-
-        assert 1 <= j <= i
+        if j <= 0 or j > i:
+            return False
         if len(w) < 2:
-            print("Witness too short")
             return False
 
         x_i, M_prev_root = w[0:2]
+        if len(x_i) != HASH_LEN or len(M_prev_root) != HASH_LEN:
+            return False
 
         # verify that H(x_i||M_prev_root) == Ri
         if H(x_i + M_prev_root) != Ri:
-            print("Hash did not match")
             return False
 
         if i == j:
-            return x_i == x
+            return x_i == x and len(w) == 2
         else:  # i > j
             i_next = rpred(i - 1, j)
             leaf_index = zeros(i_next)
-            leaf = w[2]
 
             merkle_tree_size = 1 + floor_lg(i - 1)
             merkle_proof_size = get_proof_size(merkle_tree_size, leaf_index)
+            if len(w) < 3 + merkle_proof_size:
+                return False
+
+            leaf = w[2]
             merkle_proof = w[3:3 + merkle_proof_size]
             w_rest = w[3 + merkle_proof_size:]
 
             if not merkle_proof_verify(M_prev_root, merkle_tree_size, leaf, leaf_index, merkle_proof):
-                print("Merkle proof failed")
                 return False
 
             return self.verify(leaf, i_next, j, w_rest, x)
