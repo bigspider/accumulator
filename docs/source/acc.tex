@@ -44,66 +44,67 @@
 \maketitle
 
 \begin{abstract}
-Cryptographic accumulators allow one to succinctly represent a large set of values by providing a membership witness that can be used to verify that the element was indeed part of a committed set. Accumulators could be used in a public blockchain to create accountable protocols, in which a party could prove to a smart contract that certain events have happened without having to store an expensive audit log. In this work we introduce the first append-only hash-based accumulators with sub-logarithmic worst-case insertion cost and poly-logarithmic witness size.
+Cryptographic accumulators allow one to succinctly represent a large set of values by providing a membership witness that can be used to verify that an element was indeed part of a committed set. Accumulators can be used in a public blockchain to build accountable protocols, in which a party can prove to a smart contract that certain events have happened without storing an expensive audit log. In this work we introduce append-only hash-based accumulators with a constant-size (single-hash) commitment, sub-logarithmic worst-case insertion cost, and poly-logarithmic witness size.
 \end{abstract}
 
 \section{Introduction}\label{sec:introduction}
 \noindent
 Cryptographic accumulators are short commitments to a set $S$ in a way that allows one to produce compact proofs of membership that can be verified efficiently by anyone with the knowledge of the accumulator's value.
 
-%TODO: too much taken from \cite{BBF19}
-\begin{sloppypar}
-Introduced in \cite{BD93} with an application to timestamping, accumulators find a wide range of applications, for example in accountable certificate management \cite{NN98,BLL00}, authenticated dictionaries \cite{GTH02}, anonymous credentials \cite{CL02}, computations on authenticated data \cite{ABHSW15}, anonymous E-cash \cite{ST99a, MGGR13, SALY17}, data outsourcing \cite{S12}, updatable signatures \cite{CJ10, PS14}, and decentralized bulletin boards \cite{FVY14, GGM14}.
-\end{sloppypar}
+Since their introduction by Benaloh and de Mare~\cite{BD93} for decentralized timestamping, accumulators have been applied across a broad range of cryptographic systems. Early and ongoing applications include certificate revocation and accountable PKIs~\cite{NN98, BLL00, FVY14}, authenticated dictionaries and verifiable outsourced storage~\cite{GTH02, S12, ABHSW15}, privacy-preserving credentials and electronic cash~\cite{ST99a, CL02, MGGR13, GGM14, SALY17}, and sanitizable or redactable signatures~\cite{CJ10, PS14}.
 
-Accumulators find natural applications in blockchains. They are among the building blocks of Zerocoin~\cite{MGGR13}, a protocol for anonymous E-cash. Cryptocurrencies like Bitcoin~\cite{N08} need all network nodes to reach consensus on the set of \emph{unspent transaction outputs} (UTXOs). The memory size of the UTXO set has grown to several gigabytes over time, which increases the cost of running a node, therefore affecting the decentralization of such networks. Similar concerns equally apply to cryptocurrencies in the account model like Ethereum. \cite{BBF19} builds constant-sized accumulators using groups of unknown order, and uses them to create \emph{stateless blockchains} with lightweight nodes. While this construction is theoretically the best possible and it has other useful properties like batching, it has the downside of requiring additional cryptographic assumptions compared to hash-based accumulators. Moreover, hash functions are in practice orders of magnitude faster than operations in number-theoretic groups. In fact, \cite{D19} builds on the additive hash-based accumulators of \cite{RY16} to show how to create efficient, hash-based dynamic accumulators for the UTXO set of Bitcoin.
+Accumulators also find natural applications in blockchains. They are among the building blocks of Zerocoin~\cite{MGGR13}, a protocol for anonymous E-cash. Cryptocurrencies like Bitcoin~\cite{N08} need all network nodes to reach consensus on the set of \emph{unspent transaction outputs} (UTXOs). The memory size of the UTXO set has grown to several gigabytes over time, which increases the cost of running a node, therefore affecting the decentralization of such networks. Similar concerns equally apply to cryptocurrencies in the account model like Ethereum. Boneh, B\"unz, and Fisch~\cite{BBF19} build constant-sized accumulators using groups of unknown order and use them to create \emph{stateless blockchains} with lightweight nodes (while other stateless-blockchain designs rely on polynomial or vector-commitment trees). Although algebraic constructions offer constant-sized proofs and batching, they require stronger cryptographic assumptions than hash-based accumulators, and hash functions are in practice orders of magnitude faster than operations in number-theoretic groups. In fact, Dryja~\cite{D19} builds on the additive hash-based accumulators of Reyzin and Yakoubov~\cite{RY16} to create Utreexo, an efficient hash-based dynamic accumulator for the UTXO set of Bitcoin.
 
 \subsection{Append-only audit logs}
 
-In some protocols, there is an asymmetry in the operational costs of updates, proof generations and proof verification. For example, in Pisa~\cite{MBBMM18}, an audit log of the actions executed by the operator is used in order to later be able to prove that such actions were indeed executed. Thus, if the operator was hired for a task and it did not complete it, the user can issue a challenge, and the operator will lose it and be slashed; vice versa, if the user issues a challenge even though the operator has done the task, then there will be an entry in the audit log that the operator can use to win the challenge.
+In some protocols, there is an asymmetry in the operational costs of updates, proof generation, and proof verification. For example, in Pisa~\cite{MBBMM18}, an audit log of the actions executed by an operator is used in order to later prove that such actions were indeed executed. Thus, if the operator was hired for a task and did not complete it, the user can issue a challenge, and the operator will lose it and be slashed; vice versa, if the user issues a challenge even though the operator has done the task, then there will be an entry in the audit log that the operator can use to win the challenge.
 
-The downside of the approach above is that the size of the state grows linearly with the number of tasks. This can be solved by using an accumulator.
+The downside of the naive approach above is that the size of the state grows linearly with the number of tasks. This can be solved by using an accumulator.
 
-Note that in the above protocol, it is not expected to actually have to generate or verify proofs frequently. In fact, if the operator did complete the task, a rational user will \emph{never} issue a challenge that they will lose. Thus, while it is important that the costs of these operations are small enough that a proof \emph{could} be created and verified, it is game-theoretically not expected to happen. On the contrary, the accumulator needs to be updated with a new item every time a new task is performed. This justifies the search for accumulators whose update cost is as small as possible, even at the cost of slightly larger proof sizes.
+Note that in the above protocol, it is not expected to actually have to generate or verify proofs frequently. In fact, if the operator did complete the task, a rational user will \emph{never} issue a challenge that they will lose. Thus, while it is important that the costs of these operations are small enough that a proof \emph{could} be created and verified, it is game-theoretically not expected to happen. On the contrary, the accumulator needs to be updated with a new item every time a new task is performed. Similar asymmetries arise in on-chain event registries, rollup and state-channel watchtowers, and transparency logs, where per-transaction gas or latency limits make \emph{worst-case} insertion cost critical (see also~\cite{MG26}). This justifies the search for accumulators whose worst-case update cost is as small as possible, even at the cost of slightly larger proof sizes.
 
-We remark that there is no requirement of ever \emph{deleting} elements that were added to the accumulator. That is, using the nomenclature in \cite{BCDLRSY17}, an \emph{additive} accumulator suffices, rather than a fully dynamic accumulator. It is reasonable to expect that one can obtain an improvement on proof size and update costs by reducing the set of allowed operations on the accumulator, and this is the topic of this paper.
+We remark that there is no requirement of ever \emph{deleting} elements that were added to the accumulator. That is, using the nomenclature in \cite{BCDLRSY17}, an \emph{additive} accumulator suffices, rather than a fully dynamic accumulator. It is reasonable to expect that one can obtain an improvement on update costs by reducing the set of allowed operations on the accumulator, and this is the topic of this paper.
 
-% TODO: more applications?
+\subsection{Taxonomy of accumulators}
+Starting from the seminal works of \cite{BD93} and \cite{BP97}, various accumulator constructions have been proposed with different properties and trade-offs. Comprehensive classifications and formal security definitions can be found in~\cite{DHS15, OMBS21}.
 
+\paragraph{Static, additive, and dynamic.} In a \emph{static} accumulator, the committed set $S$ is fixed at setup. \emph{Dynamic} accumulators support both insertions and deletions (and sometimes modifications). Following~\cite{BCDLRSY17}, an \emph{additive} (or append-only) accumulator allows inserting new elements, without requiring support for deletions.
 
-% \subsection{Taxonomy of accumulators}
-% Starting from the seminal works of \cite{BD93} and \cite{BP97}, various constructions have been proposed with different extensions and trade-offs.
+\paragraph{Strong (trapdoorless).} An accumulator is \emph{strong} if it requires no trusted setup or secret trapdoor and its security holds even when the adversary controls all updates to the accumulator (see~\cite{CHKO12} for a formal treatment). Hash-based constructions naturally satisfy this property.
 
-% \paragraph{Static/Dynamic} In a \emph{static} accumulator, the set $S$ is fixed. A number of constructions provided \emph{dynamic} accumulators, that allows addition, modification and deletion. Following \cite{BCDLRSY17}, we call \emph{additive} an accumulator that allows one to insert new elements (but not necessarily delete them.
+\paragraph{Universal.} An accumulator is called \emph{universal} if it supports proofs of non-membership ($x \notin S$) in addition to membership proofs.
 
-% \paragraph{Strong} An accumulator is \emph{strong} If the generation and update procedures are deterministic and require no secrets (see \cite{CHKO12} for a formal definition). TODO: check this better.
+\medskip
+\noindent The constructions presented in this paper are \emph{strong, hash-based, additive} accumulators.
 
-% \paragraph{Universal} An accumulator is called \emph{universal} if it also allows proofs of non-membership, that is proofs that $x \not\in S$.
+\subsection{Our contribution and related work}
+In this work (originally drafted in 2020), we propose hash-based \emph{additive} accumulators with sub-logarithmic worst-case element insertion time, a constant-size (single-hash) accumulator value, and poly-logarithmic proof size and verification time. Unlike static accumulators, our constructions allow adding new elements to the committed set, while trading away deletions to minimize worst-case insertion overhead.
 
-% An extensive classification of many of the accumulator constructions in literature, and their security definitions is given in \cite{DHS15}.
+Our first construction (Section~\ref{sec:simple_accumulator}) has $O(1)$ worst-case insertion time (notably, only one hash and the counter need to be written at each insertion), while the proof size is $O(\log^2 n)$, where $n$ is the number of elements added from the beginning.
 
-\subsection{Our contribution}
-In this work, we propose a hash-based \emph{additive} accumulator with extremely efficient element insertion time, while retaining poly-logarithmic proof size and verification times. Unlike static accumulators, our constructions allow one to add new elements to the committed set, but fall short of being fully dynamic in that we do not allow one to remove elements.
+By storing the state of our first construction in a left-complete dynamic Merkle tree (Section~\ref{sec:smart_accumulator} and Appendix~\ref{sec:merkle_trees}), we obtain an accumulator with $O(\log \log n)$ worst-case insertion time and proofs of size $O(\log n \log \log n)$. In both cases, the public update state for \textsc{Add} has size $O(\log n)$, while the succinct accumulator value consists of a single hash together with the element counter. Moreover, both constructions are naturally recency-biased: proving membership of the $(n - k)$-th element takes only $O(\log^2 k)$ hashes in the first scheme and $O(\log k \log \log n)$ hashes in the second.
 
-Our first construction has an $O(1)$ worst-case insertion time (notably, only one hash and the counter need to be written at each insertion), while the proof size is $O(\log^2 n)$, where $n$ is the number of elements added to $S$ from the beginning.
+\paragraph{Comparison with prior and subsequent hash-based work.}
+Classical hash-based constructions rely on Merkle trees~\cite{M80}, append-only history trees~\cite{CW09}, or forests of Merkle trees such as Merkle Mountain Ranges (MMRs)~\cite{RY16, BKLZ20} and their dynamic extension Utreexo~\cite{D19}. While append-only history trees and MMRs achieve $O(1)$ \emph{amortized} insertion time and $O(\log n)$ proof size, their \emph{worst-case} insertion cost is $O(\log n)$ (caused by tree-merging cascades or root recomputation). Recent work by Bonneau et al.~\cite{BCCK25} proves that MMRs are essentially optimal with respect to \emph{witness update frequency}, a complementary metric to worst-case insertion cost. Also recently, Cevallos, Hambrock, and Stewart~\cite{CHS25} introduced the \emph{Merkle Mountain Belt} (MMB), which likewise features recency-biased proofs: its unbagged variant (U-MMB) achieves $O(1)$ worst-case append with $O(\log n)$ proofs at the cost of an $O(\log n)$-sized commitment (the list of unbagged peak roots), whereas its single-hash bagged variant (F-MMB) again incurs $O(\log n)$ worst-case append cost. By contrast, our constructions simultaneously achieve a single-hash ($O(1)$) commitment and sub-logarithmic ($O(1)$ or $O(\log \log n)$) worst-case insertion cost, trading off slightly larger poly-logarithmic witnesses. Table~\ref{tab:comparison} summarizes these trade-offs.
 
-By storing the state of our first construction in a Merkle tree, we obtain an accumulator with $O(\log \log n)$ worst-case insertion time, and proofs of size $O(\log n \log \log n)$. In both cases, the space complexity for \textsc{Add} is $O(\log n)$, while the accumulator consists of a single hash (together with the element counter).
-
-To the best of our knowledge, previous hash-based accumulator constructions are based on Merkle trees (\cite{M80}) or forests of Merkle trees (\cite{RY16}, \cite{D19}), and have $O(\log n)$ worst-case insertion time and proof size.
-
-% TODO: verify this table, there are mistakes
-
-% \begin{table}[h!]
-% \begin{tabular}{@{}lcccc@{}}
-% \toprule
-%                     & \multicolumn{1}{l}{Merkle} & \multicolumn{1}{l}{RY16} & \multicolumn{1}{l}{This Work (1)} & \multicolumn{1}{l}{This Work (2)} \\ \midrule
-% Add time         & $\log n$                   & $\log n$                 & 1                                 & log $\log n$                      \\
-% Witness Update time    & $\log n$                   & $\log n$                 & $\log n$                                         & $\log \log n$      \\
-% Accumulator size    & 1                          & $\log n$                 & 1                                 & 1                                 \\
-% Witness size        & $\log n$                   & $\log n$                 & $\log^2 n$                        & $\log n$ $\log \log n$            \\
-% Supports Deletion   & Yes                        & Yes                      & No                                & No                                \\ \bottomrule
-% \end{tabular}
-% \end{table}
+\begin{table}[h!]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & History~\cite{CW09} & MMR~\cite{RY16,BKLZ20} & Utreexo~\cite{D19} & U-MMB~\cite{CHS25} & Scheme 1 & Scheme 2 \\ \midrule
+Add (worst-case)       & $\log n$ & $\log n$ & $\log n$ & $1$      & $1$                 & $\log \log n$          \\
+Add (amortized)        & $1$      & $1$      & $1$      & $1$      & $1$                 & $\log \log n$          \\
+WitUpdate (worst-case) & $\log n$ & $\log n$ & $\log n$ & $1$      & $\log n^{\dagger}$  & $\log \log n$          \\
+Accumulator size       & $1$      & $\log n$ & $\log n$ & $\log n$ & $1$                 & $1$                    \\
+Update state size      & $\log n$ & $\log n$ & $\log n$ & $\log n$ & $\log n$            & $\log n$               \\
+Witness size           & $\log n$ & $\log n$ & $\log n$ & $\log n$ & $\log^2 n$          & $\log n \log \log n$   \\
+Supports deletion      & No       & No       & Yes      & No       & No                  & No                     \\ \bottomrule
+\end{tabular}
+\caption{Asymptotic comparison (in $O(\cdot)$ notation) of hash-based accumulators after $n$ insertions. $^{\dagger}$Scheme~1's witness update is $O(\log n)$ worst-case and $O(1)$ amortized.}
+\label{tab:comparison}
+\end{table}
 
 \section{Definitions}\label{sec:definition}
 
@@ -421,8 +422,6 @@ As the size of the array $S$ is $\left\lfloor \log k \right\rfloor + 1$, it foll
 
 The cost of updating the Merkle tree when an element of the array $S$ is modified (or appended) is $O(\log \log k)$ as well, since only the hashes from a leaf to the root need to be recomputed by the accumulator operator.
 
-% TODO: define merkle trees
-
 The accumulator manager keeps a dynamic Merkle tree that is initially empty. See Section~\ref{sec:merkle_trees} in the Appendix for details on dynamic Merkle trees.
 
 \paragraph{Element insertion}
@@ -609,7 +608,7 @@ As shown in the proof of Theorem~\ref{thm:smart}, more precisely the size of the
 The following ideas are still underdeveloped.
 \begin{itemize}
     \item Both the above schemes can be modified to support simultaneous insertion of a batch of multiple elements at a cost significantly lower than what would be paid by inserting the elements one by one.
-    \item If the whole array $S$ is considered as accumulator's value (instead of a single hash), the construction also has a property analogous to \emph{low update frequency} as defined in \cite{RY16}.
+    \item If the whole array $S$ is considered as the accumulator's value (instead of a single hash), the construction also exhibits a property analogous to \emph{low update frequency} as defined in~\cite{RY16} (for which MMRs were recently shown to be essentially optimal~\cite{BCCK25}).
 \end{itemize}
 
 \section{Acknowledgments}
