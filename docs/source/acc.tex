@@ -9,6 +9,7 @@
 \usepackage{changepage}
 \usepackage[ruled]{algorithm2e}
 \usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
 
 \SetNlSty{}{}{}
 
@@ -31,8 +32,7 @@
 
 \begin{document}
 
-\title{Fast hash-based additive accumulators\\ \small{[DRAFT]}
-}
+\title{Fast hash-based additive accumulators}
 
 \author{Salvatore Ingala}
 
@@ -40,6 +40,7 @@
 \newcommand{\rpred}{\operatorname{rpred}}
 \newcommand{\zeros}{\operatorname{zeros}}
 \newcommand{\negl}{\operatorname{negl}}
+\newcommand{\concat}{\mathbin{\|}}
 
 \maketitle
 
@@ -87,7 +88,7 @@ By storing the state of our first construction in a left-complete dynamic Merkle
 \paragraph{Comparison with prior and subsequent hash-based work.}
 Classical hash-based constructions rely on Merkle trees~\cite{M80}, append-only history trees~\cite{CW09}, or forests of Merkle trees such as Merkle Mountain Ranges (MMRs)~\cite{RY16, BKLZ20} and their dynamic extension Utreexo~\cite{D19}. While append-only history trees and MMRs achieve $O(1)$ \emph{amortized} insertion time and $O(\log n)$ proof size, their \emph{worst-case} insertion cost is $O(\log n)$ (caused by tree-merging cascades or root recomputation). Recent work by Bonneau et al.~\cite{BCCK25} proves that MMRs are essentially optimal with respect to \emph{witness update frequency}, a complementary metric to worst-case insertion cost. Also recently, Cevallos, Hambrock, and Stewart~\cite{CHS25} introduced the \emph{Merkle Mountain Belt} (MMB), which likewise features recency-biased proofs: its unbagged variant (U-MMB) achieves $O(1)$ worst-case append with $O(\log n)$ proofs at the cost of an $O(\log n)$-sized commitment (the list of unbagged peak roots), whereas its single-hash bagged variant (F-MMB) again incurs $O(\log n)$ worst-case append cost. By contrast, our constructions simultaneously achieve a single-hash ($O(1)$) commitment and sub-logarithmic ($O(1)$ or $O(\log \log n)$) worst-case insertion cost, trading off slightly larger poly-logarithmic witnesses. Table~\ref{tab:comparison} summarizes these trade-offs.
 
-\begin{table}[h!]
+\begin{table}[htbp]
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
@@ -125,6 +126,8 @@ For convenience, we also define $\pred(0) = \zeros(0) = 0$.
 We also define $\pred_0(n) := n$, $\pred_1(n) := \pred(n)$ and, for $t \geq 2$, we define $\pred_t(n) := \pred(\pred_{t - 1}(n))$; that is, $\pred_t(n)$ is the result obtained by starting from $n$ and applying $t$ times the transform $n \mapsto \pred(n)$.
 
 Finally, for any $0 < i \leq n$, we define $\rpred(i, n) = \pred_t(n)$ for the largest $t$ such that $\pred_t(n) \geq i$.
+
+In the standard word-RAM model---where $O(\log n)$-bit indices fit in $O(1)$ machine words and operations such as $\zeros(n)$ and $\pred(n)$ take $O(1)$ time---$\rpred(i, n)$ can also be computed in $O(1)$ time without iteration: if $i = n$, then $\rpred(i, n) = n$; otherwise, letting $r = \lfloor \log(n \oplus i) \rfloor$ be the most significant bit position where $n$ and $i$ differ and $m = \lfloor n / 2^r \rfloor \cdot 2^r$ (obtained by clearing all bits of $n$ strictly below position $r$), we have $\pred(m) \leq i < m$, so $\rpred(i, n) = \pred(m)$ if $\pred(m) = i$ and $\rpred(i, n) = m$ otherwise. Throughout this paper, asymptotic running times count hash evaluations and word operations.
 
 We denote with $\mathsf{NIL} \in \{0,1\}^\lambda$ a fixed constant of the same size as the output of $H$ (for example, $0^\lambda$).
 
@@ -186,7 +189,7 @@ The most trivial such scheme is obtained by setting $P_k := \{k - 1\}$ for each 
 A more interesting construction can be obtained by choosing
 $$P_k := \{k - 2^i : i \geq 0,\; k - 2^i \geq 1\} = \{k-1, k-2, k-4, \dots\}$$
 
-\begin{figure}[h!]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{acc0.eps}
 \caption{A simple accumulator where each new value $R_j$ commits to previous accumulators at geometrically increasing distance. Each arrow represents one of the values of previous accumulators that $R_j$ commits to.}
@@ -204,7 +207,7 @@ Furthermore, if we partition the positive integers by the highest power of $2$ t
 \section{First scheme: smart back-links}\label{sec:simple_accumulator}
 In our first construction, we choose $P_k = \{k - 1, \pred(k)\}$, using the notation of Section~\ref{sec:intuition}\footnote{If $k$ is odd, $\pred(k) = k - 1$, hence it is redundant to commit to both values; we ignore such optimizations for the sake of simplicity.}.
 
-\begin{figure}[h!]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{acc1.eps}
 \caption{Representation of the commitments of our construction for the accumulator's values $R_{16}$ to $R_{27}$. Each $R_i$ also commits to $R_{i-1}$, but the arrow is omitted for simplicity; for even values of $i$, $R_i$ also commits to $R_{\pred(i)}$.}
@@ -226,26 +229,24 @@ In order to add the $k$-th element $x_k$, the accumulator's operator computes $R
 
 The resulting hash is stored in $S[\zeros(k)]$, which is the new accumulator's root.
 
-\vspace{14pt}
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{Add}}
 \printlcs{$x$}\\
  $k \gets k + 1$\;
  $\mathit{prev} \gets S[\zeros(k - 1)]$\;
  $\mathit{parent} \gets R_0 \text{ if } \pred(k) = 0, \text{ otherwise } S[\zeros(\pred(k))]$\;
- $S[\zeros(k)] \gets H(x \| \mathit{prev} \| \mathit{parent})$\;
+ $S[\zeros(k)] \gets H(x \concat \mathit{prev} \concat \mathit{parent})$\;
  \caption{Inserting element $x$}
  \label{algo:simple_add}
 \end{algorithm}
-\vspace{14pt}
 
 Once the $k$-th element $x_k$ is inserted in the accumulator, we assume that the operator stores $R_k$ and $x_k$ forever if it needs to be able to produce proofs of membership.
 
 Observe that the value of $\mathit{prev}$ in the algorithm above is equal to $R_{k - 1}$, while the value of $\mathit{parent}$ equals $R_{\pred(k)}$; the case $\pred(k) = 0$ is handled separately because, once $x_1$ has been added, $S[\zeros(0)] = S[0]$ is no longer equal to $R_0$. Therefore it is always the case that:
 
 \[
-  R_k = H(x_k \| R_{k - 1} \| R_{\pred(k)})
+  R_k = H(x_k \concat R_{k - 1} \concat R_{\pred(k)})
 \]
 
 \paragraph{Witness generation}
@@ -258,8 +259,7 @@ If $j = i$, the witness consists of the values of $x_i$, $R_{i-1}$ and $R_{\pred
 
 If $j < i$, then we recursively generate the witness starting from either $R_{i - 1}$ or $R_{\pred(i)}$, whichever is ``most convenient''. That is, we always use the witness for $R_{\pred(i)}$, unless $\pred(i) < j$; in that case, we concatenate $\pi_i$ with the witness for $R_{i - 1}$.
 
-\vspace{14pt}
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetAlgoNoLine
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{MemWitCreate}}
@@ -270,15 +270,14 @@ If $j < i$, then we recursively generate the witness starting from either $R_{i 
    \Return $\pi$
  }{
    \lIf{$\pred(i) < j$}{
-     \Return $\pi \; \|$ \textsc{MemWitCreate}($i-1$, $j$)
+     \Return $\pi \concat$ \textsc{MemWitCreate}($i-1$, $j$)
    }\lElse{
-     \Return $\pi \; \|$ \textsc{MemWitCreate}($\pred(i)$, $j$)
+     \Return $\pi \concat$ \textsc{MemWitCreate}($\pred(i)$, $j$)
    }
  }
  \caption{Generating a witness for $x_j$ starting from $i$}
  \label{algo:simple_memwitcreate}
 \end{algorithm}
-\vspace{14pt}
 
 \begin{remark}
 The above algorithm generates the witness for element $x_j$, starting from the accumulator at time $i$. The witness for element $x_j$ for the current accumulator is therefore generated by calling \textsc{MemWitCreate}($k, j$).
@@ -286,29 +285,29 @@ The above algorithm generates the witness for element $x_j$, starting from the a
 
 \paragraph{Witness verification}
 
-Given a witness $\pi$ for the value of $x_j$ given the value of $R_i$, the verifier first checks that $0 < j \leq i$, that $\pi$ contains at least $3$ elements whose first three entries $x', P, Q$ each belong to $\{0,1\}^\lambda$, and that $H(x' \| P \| Q) = R_i$. Let $\pi'$ be the remainder of $\pi$ after removing $x', P, Q$. Then:
+Given a witness $\pi$ for the value of $x_j$ given the value of $R_i$, the verifier first checks that $0 < j \leq i$, that $\pi$ contains at least $3$ elements whose first three entries $x', P, Q$ each belong to $\{0,1\}^\lambda$, and that $H(x' \concat P \concat Q) = R_i$. Let $\pi'$ be the remainder of $\pi$ after removing $x', P, Q$. Then:
 \begin{itemize}
-\item If $j = i$, it checks that $x' = x$ and that $\pi'$ is empty.
+\item If $j = i$, it checks that $x' = x$ and that $\pi'$ is empty ($|\pi'| = 0$).
 \item If $j < i$ and $\pred(i) < j$, it recursively verifies that $\pi'$ is a valid proof of the value of $x_j$ given that the value of $R_{i - 1}$ is $P$.
 \item Otherwise, if $j < i$ and $\pred(i) \geq j$, it recursively verifies that $\pi'$ is a valid proof of the value of $x_j$ given that the value of $R_{\pred(i)}$ is $Q$.
 \end{itemize}
 
-% TODO: the position of the element should be part of the witness.
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetAlgoNoLine
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{VerMem}}
 \printlcs{$R_i, i, j, \pi, x$}\\
 \Indp
- \If{$j \leq 0$ \textbf{or} $j > i$}{
+ \If{$j \leq 0 \lor j > i$}{
    \Return 0
  }
- Parse $\pi$ as $x', P, Q, \pi'$, where $x', P, Q \in \{0,1\}^\lambda$ are the first three elements of $\pi$, and $\pi'$ is the rest of the list; if parsing fails, \Return 0.\\
- \If{$H(x' \| P \| Q) \neq R_i$}{
+ Parse $\pi$ as $x', P, Q, \pi'$ with $x', P, Q \in \{0,1\}^\lambda$\;
+ \lIf{parsing fails}{\Return 0}
+ \If{$H(x' \concat P \concat Q) \neq R_i$}{
    \Return 0
  }
  \eIf{$i = j$}{
-   \leIf{$x = x'$ \textbf{and} $\pi'$ is empty}{\Return 1}{\Return 0}
+   \leIf{$x = x' \land |\pi'| = 0$}{\Return 1}{\Return 0}
  }{
    \lIf{$\pred(i) < j$}{
      \Return \textsc{VerMem}($P, i-1, j, \pi', x$)
@@ -319,13 +318,12 @@ Given a witness $\pi$ for the value of $x_j$ given the value of $R_i$, the verif
  \caption{Verifying that $\pi$ is a valid proof that $x_j = x$, given $R_i$.}
  \label{algo:simple_vermem}
 \end{algorithm}
-\vspace{14pt}
 
 Similarly to the witness generation function, \textsc{VerMem} verifies that $\pi$ is a valid proof that the given element $x$ is indeed the $j$-th element added to the accumulator, given that the accumulator's value for some $i \geq j$ is $R_i$. To verify a proof against the current accumulator after $k$ elements have been added, one calls the \textsc{VerMem} function with first parameters $R_k$ and $k$, respectively.
 
 \paragraph{Witness update}
 
-As there is no trapdoor and the execution of the \textsc{Add} function is public, any party that observes the accumulator updates can maintain a witness for a specific element $x_j$ incrementally as new elements are added, without storing the full history of the accumulator.
+As there is no trapdoor and the execution of the \textsc{Add} function is public, any party that observes the accumulator updates can maintain a witness for a specific element $x_j$ incrementally as new elements are added, without storing the full history of the accumulator: when $x_j$ is inserted, the party initializes its witness in $O(1)$ time as $\pi_j = (x_j, R_{j - 1}, R_{\pred(j)})$, and then updates it upon each subsequent insertion.
 
 Specifically, suppose a party holds a valid witness $\pi$ for $x_j$ ($1 \leq j < k$) relative to $R_{k - 1}$, represented as a list (or stack) of opening triples, and element $x_k$ is inserted into the accumulator. Given the new opening $\pi_k = (x_k, R_{k - 1}, R_{\pred(k)})$---which is either broadcast during \textsc{Add} or computed locally from $x_k$ and the $O(\log k)$ public state $S$---the updated witness relative to $R_k$ is obtained directly from $\pi$:
 \begin{itemize}
@@ -333,8 +331,7 @@ Specifically, suppose a party holds a valid witness $\pi$ for $x_j$ ($1 \leq j <
     \item If $\pred(k) \geq j$, writing $k = A \cdot 1 \cdot 0^a$ with $a = \zeros(k)$ gives $\pred(k) = A \cdot 0 \cdot 0^a \geq j$ and $k - 1 = A \cdot 0 \cdot 1^a$. The first $a$ steps of \textsc{MemWitCreate}$(k - 1, j)$ therefore strip the $a$ trailing $1$-bits of $k - 1$ to reach $\pred(k)$, so the updated witness is obtained by discarding the first $\zeros(k)$ triples of $\pi$ and prepending $\pi_k$.
 \end{itemize}
 
-\vspace{14pt}
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetAlgoNoLine
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{WitUpdate}}
@@ -348,36 +345,35 @@ Specifically, suppose a party holds a valid witness $\pi$ for $x_j$ ($1 \leq j <
  \caption{Updating a witness $\pi$ for $x_j$ from $R_{k - 1}$ to $R_k$ given $\pi_k = (x_k, R_{k - 1}, R_{\pred(k)})$.}
  \label{algo:simple_witupdate}
 \end{algorithm}
-\vspace{14pt}
 
 Representing $\pi$ as a stack (or linked list) of triples, \textsc{WitUpdate} removes at most $\zeros(k) \leq \lfloor \log k \rfloor$ triples and pushes one triple, taking $O(\log k) = O(\log n)$ worst-case time (and $O(1)$ amortized time across insertions, since each pushed triple is popped at most once). A party maintaining a single witness only needs to store its witness (size $O(\log^2 n)$) and, if computing $\pi_k$ locally, the public state $S$ (size $O(\log n)$).
 
 \subsection{Analysis}
 \begin{theorem}\label{thm:simple}
-Assuming $H$ is a collision-resistant hash function, the construction defined above is a correct and collision-free strong additive accumulator (Definitions~\ref{def:correctness} and~\ref{def:soundness}) with $O(1)$ worst-case insertion cost, succinct accumulator value of size $O(1)$, public update state of size $O(\log n)$, proof size $O(\log^2 n)$, and worst-case witness update cost $O(\log n)$.
+Assuming $H$ is a collision-resistant hash function, the construction defined above is a correct and collision-free strong additive accumulator (Definitions~\ref{def:correctness} and~\ref{def:soundness}) with $O(1)$ worst-case insertion cost, succinct accumulator value of size $O(1)$, public update state of size $O(\log n)$, proof size and verification time $O(\log^2 n)$, and worst-case witness update cost $O(\log n)$.
 \end{theorem}
 
 \begin{proof}
 We establish the state invariant, complexity bounds, correctness, and collision-freeness in turn.
 
 \paragraph{State invariant, insertion cost, and space.}
-We prove by induction on $k \geq 0$ that after $k$ insertions: (i) for every $b \geq 0$, $S[b] = R_{k'}$ where $k'$ is the largest integer $1 \leq k' \leq k$ with $\zeros(k') = b$ (or $\mathsf{NIL}$ if no such $k'$ exists); and (ii) for every $1 \leq m \leq k$, $R_m = H(x_m \| R_{m - 1} \| R_{\pred(m)})$. The base case $k = 0$ holds vacuously since $S[b] = \mathsf{NIL}$ for all $b$ and $R_0 = \mathsf{NIL}$.
+We prove by induction on $k \geq 0$ that after $k$ insertions: (i) for every $b \geq 0$, $S[b] = R_{k'}$ where $k'$ is the largest integer $1 \leq k' \leq k$ with $\zeros(k') = b$ (or $\mathsf{NIL}$ if no such $k'$ exists); and (ii) for every $1 \leq m \leq k$, $R_m = H(x_m \concat R_{m - 1} \concat R_{\pred(m)})$. The base case $k = 0$ holds vacuously since $S[b] = \mathsf{NIL}$ for all $b$ and $R_0 = \mathsf{NIL}$.
 
 For the inductive step from $k - 1$ to $k \geq 1$, consider Algorithm~\ref{algo:simple_add}:
 \begin{itemize}
     \item If $k = 1$, then $\mathit{prev} = S[\zeros(0)] = S[0] = \mathsf{NIL} = R_0$. If $k > 1$, then $k - 1$ is itself the largest integer $\leq k - 1$ with trailing-zero count $\zeros(k - 1)$, so by the inductive hypothesis $\mathit{prev} = S[\zeros(k - 1)] = R_{k - 1}$.
     \item If $\pred(k) = 0$, Algorithm~\ref{algo:simple_add} explicitly sets $\mathit{parent} = R_0 = R_{\pred(k)}$. If $\pred(k) > 0$, let $a = \zeros(k)$ and $b = \zeros(\pred(k))$. Because $\pred(k) = k - 2^a$ zeroes the least significant $1$-bit of $k$, we have $b > a$, so $2^a < 2^b$ and thus $\pred(k) < k = \pred(k) + 2^a < \pred(k) + 2^b$. Since $2^b \mid \pred(k)$ and $2^{b + 1} \nmid \pred(k)$, no integer in $(\pred(k), k - 1]$ is divisible by $2^b$. Hence $\pred(k)$ is the largest integer $\leq k - 1$ with $\zeros(\cdot) = b$, so by the inductive hypothesis $\mathit{parent} = S[\zeros(\pred(k))] = R_{\pred(k)}$.
 \end{itemize}
-Therefore Algorithm~\ref{algo:simple_add} computes $R_k = H(x_k \| R_{k - 1} \| R_{\pred(k)})$ and stores it in $S[\zeros(k)]$. Because $k$ has a unique trailing-zero count $\zeros(k)$, the invariant is preserved for every $b \geq 0$.
+Therefore Algorithm~\ref{algo:simple_add} computes $R_k = H(x_k \concat R_{k - 1} \concat R_{\pred(k)})$ and stores it in $S[\zeros(k)]$. Because $k$ has a unique trailing-zero count $\zeros(k)$, the invariant is preserved for every $b \geq 0$.
 
 Each insertion performs $O(1)$ operations (one hash computation, one write to $S$, and incrementing $k$). For $k \geq 1$, every $1 \leq k' \leq k$ satisfies $\zeros(k') \leq \lfloor \log k \rfloor$, so only the first $\lfloor \log k \rfloor + 1$ entries of $S$ can differ from $\mathsf{NIL}$, giving public update state size $O(\log n)$ and succinct accumulator value $A_n = (n, R_n)$ of size $O(1)$.
 
 \paragraph{Correctness and witness update cost.}
-For fresh witnesses, we prove by strong induction on $i - j \geq 0$ (for $1 \leq j \leq i$) that $\textsc{VerMem}(R_i, i, j, \textsc{MemWitCreate}(i, j), x_j) = 1$. If $i = j$, Algorithm~\ref{algo:simple_memwitcreate} returns $\pi_j = (x_j, R_{j - 1}, R_{\pred(j)}) \in (\{0,1\}^\lambda)^3$ with empty remainder $\pi'$; since $0 < j \leq j$ and $H(x_j \| R_{j - 1} \| R_{\pred(j)}) = R_j$, Algorithm~\ref{algo:simple_vermem} returns $1$. If $i > j$, Algorithm~\ref{algo:simple_memwitcreate} outputs $\pi_i \| \textsc{MemWitCreate}(i_{\mathrm{next}}, j)$, where $i_{\mathrm{next}} = i - 1$ if $\pred(i) < j$ and $i_{\mathrm{next}} = \pred(i)$ otherwise. In both cases $j \leq i_{\mathrm{next}} < i$, so $0 \leq i_{\mathrm{next}} - j < i - j$. Algorithm~\ref{algo:simple_vermem} checks $H(x_i \| R_{i - 1} \| R_{\pred(i)}) = R_i$, selects the same $i_{\mathrm{next}}$ and corresponding hash $R_{i_{\mathrm{next}}} \in \{R_{i - 1}, R_{\pred(i)}\}$, and accepts by the inductive hypothesis.
+For fresh witnesses, we prove by strong induction on $i - j \geq 0$ (for $1 \leq j \leq i$) that $\textsc{VerMem}(R_i, i, j, \textsc{MemWitCreate}(i, j), x_j) = 1$. If $i = j$, Algorithm~\ref{algo:simple_memwitcreate} returns $\pi_j = (x_j, R_{j - 1}, R_{\pred(j)}) \in (\{0,1\}^\lambda)^3$ with empty remainder $\pi'$; since $0 < j \leq j$ and $H(x_j \concat R_{j - 1} \concat R_{\pred(j)}) = R_j$, Algorithm~\ref{algo:simple_vermem} returns $1$. If $i > j$, Algorithm~\ref{algo:simple_memwitcreate} outputs $\pi_i \concat \textsc{MemWitCreate}(i_{\mathrm{next}}, j)$, where $i_{\mathrm{next}} = i - 1$ if $\pred(i) < j$ and $i_{\mathrm{next}} = \pred(i)$ otherwise. In both cases $j \leq i_{\mathrm{next}} < i$, so $0 \leq i_{\mathrm{next}} - j < i - j$. Algorithm~\ref{algo:simple_vermem} checks $H(x_i \concat R_{i - 1} \concat R_{\pred(i)}) = R_i$, selects the same $i_{\mathrm{next}}$ and corresponding hash $R_{i_{\mathrm{next}}} \in \{R_{i - 1}, R_{\pred(i)}\}$, and accepts by the inductive hypothesis.
 
-For updated witnesses, we verify by induction on $k$ that Algorithm~\ref{algo:simple_witupdate} transforms $\pi = \textsc{MemWitCreate}(k - 1, j)$ into $\textsc{MemWitCreate}(k, j)$ for any $1 \leq j < k$. If $\pred(k) < j$, then $\textsc{MemWitCreate}(k, j) = \pi_k \| \textsc{MemWitCreate}(k - 1, j)$, matching Algorithm~\ref{algo:simple_witupdate}. If $\pred(k) \geq j$, let $a = \zeros(k)$. If $a = 0$ (odd $k$), then $\pred(k) = k - 1$ and removing $0$ triples before prepending $\pi_k$ again matches $\textsc{MemWitCreate}(k, j)$. If $a \geq 1$, writing $k = A \cdot 1 \cdot 0^a$ gives $\pred(k) = A \cdot 0 \cdot 0^a \geq j$ and $k - 1 = A \cdot 0 \cdot 1^a$. For every $t \in \{0, \dots, a - 1\}$, $\pred_{t + 1}(k - 1) = A \cdot 0 \cdot 1^{a - 1 - t} 0^{t + 1} \geq \pred(k) \geq j$, so the first $a$ recursive steps of $\textsc{MemWitCreate}(k - 1, j)$ follow the $\pred$ branch to reach $\pred_a(k - 1) = \pred(k)$. Removing those $a = \zeros(k)$ leading triples leaves $\textsc{MemWitCreate}(\pred(k), j)$, and prepending $\pi_k$ produces $\textsc{MemWitCreate}(k, j)$. Representing $\pi$ as a stack or linked list of triples, Algorithm~\ref{algo:simple_witupdate} removes at most $\zeros(k) \leq \lfloor \log k \rfloor$ triples and pushes one, taking $O(\log n)$ worst-case time (and $O(1)$ amortized).
+For updated witnesses, we verify by induction on $k$ that Algorithm~\ref{algo:simple_witupdate} transforms $\pi = \textsc{MemWitCreate}(k - 1, j)$ into $\textsc{MemWitCreate}(k, j)$ for any $1 \leq j < k$. If $\pred(k) < j$, then $\textsc{MemWitCreate}(k, j) = \pi_k \concat \textsc{MemWitCreate}(k - 1, j)$, matching Algorithm~\ref{algo:simple_witupdate}. If $\pred(k) \geq j$, let $a = \zeros(k)$. If $a = 0$ (odd $k$), then $\pred(k) = k - 1$ and removing $0$ triples before prepending $\pi_k$ again matches $\textsc{MemWitCreate}(k, j)$. If $a \geq 1$, writing $k = A \cdot 1 \cdot 0^a$ gives $\pred(k) = A \cdot 0 \cdot 0^a \geq j$ and $k - 1 = A \cdot 0 \cdot 1^a$. For every $t \in \{0, \dots, a - 1\}$, $\pred_{t + 1}(k - 1) = A \cdot 0 \cdot 1^{a - 1 - t} 0^{t + 1} \geq \pred(k) \geq j$, so the first $a$ recursive steps of $\textsc{MemWitCreate}(k - 1, j)$ follow the $\pred$ branch to reach $\pred_a(k - 1) = \pred(k)$. Removing those $a = \zeros(k)$ leading triples leaves $\textsc{MemWitCreate}(\pred(k), j)$, and prepending $\pi_k$ produces $\textsc{MemWitCreate}(k, j)$. Representing $\pi$ as a stack or linked list of triples, Algorithm~\ref{algo:simple_witupdate} removes at most $\zeros(k) \leq \lfloor \log k \rfloor$ triples and pushes one, taking $O(\log n)$ worst-case time (and $O(1)$ amortized).
 
-\paragraph{Proof size.}
+\paragraph{Proof size and verification time.}
 We bound the number of triples in $\textsc{MemWitCreate}(n, j)$ for $j = n - k$ ($1 \leq j \leq n$). If $k = 0$ ($j = n$), the witness consists of a single triple. Otherwise $k \geq 1$; let $m := \lfloor \log k \rfloor + 1$, so $k < 2^m$, and let $r \geq 0$ be the most significant bit position in which $n$ and $j$ differ. Then $n = P + 2^r + u$ and $j = P + v$ for a common prefix $P$ (a multiple of $2^{r + 1}$) and $0 \leq u, v < 2^r$. Since $k = n - j = (2^r - v) + u$ with $2^r - v \geq 1$, we have both $u < k < 2^m$ and $2^r - v \leq k < 2^m$.
 
 We trace $\textsc{MemWitCreate}(n, j)$ in three phases:
@@ -388,14 +384,14 @@ We trace $\textsc{MemWitCreate}(n, j)$ in three phases:
 
     We claim by induction on $s \geq 0$ that for any $0 \leq v' \leq w < 2^s$, $\textsc{MemWitCreate}(P' + w, P' + v')$ performs at most $T(s) := \frac{s(s + 1)}{2}$ transitions. For $s = 0$, $w = v' = 0$ and $0$ transitions occur. For $s \geq 1$, if $w$ and $v'$ agree on bit $s - 1$, the inductive hypothesis gives at most $T(s - 1)$ transitions. Otherwise $w = 2^{s - 1} + u''$ with $0 \leq u'' < 2^{s - 1}$ and $v' < 2^{s - 1}$: at most $s - 1$ $\pred$-transitions clear $u''$ to reach $P' + 2^{s - 1}$; then if $v' = 0$, one $\pred$-transition reaches $P' = P' + v'$, and if $v' > 0$, one step moves to $P' + (2^{s - 1} - 1)$, which agrees with $P' + v'$ on bit $s - 1$ and requires at most $T(s - 1)$ additional transitions by induction. In all cases the total is at most $s + T(s - 1) = \frac{s(s + 1)}{2}$.
 \end{enumerate}
-Summing the three phases, $\textsc{MemWitCreate}(n, n - k)$ outputs at most $1 + m + 1 + \frac{m(m + 1)}{2} = O(m^2)$ triples (each of $3$ hashes). For $k \geq 2$, $m = O(\log k)$, yielding proof size $O(\log^2 k)$, and since $k < n$, the proof size for any element is $O(\log^2 n)$.
+Summing the three phases, $\textsc{MemWitCreate}(n, n - k)$ outputs at most $1 + m + 1 + \frac{m(m + 1)}{2} = O(m^2)$ triples (each of $3$ hashes). Because Algorithm~\ref{algo:simple_vermem} performs one hash evaluation and $O(1)$ work per triple, both proof size and verification time are $O(\log^2 k)$ for $k \geq 2$, and since $k < n$, both are $O(\log^2 n)$ for any element.
 
 \paragraph{Collision-freeness.}
 We prove the stronger positional binding property. Suppose a PPT adversary $\mathcal{A}(H)$ outputs $((x_1, \dots, x_n), x^*, (j^*, \pi^*))$ such that $\textsc{VerMem}(R_n, n, j^*, \pi^*, x^*) = 1$ and either $j^* \notin \{1, \dots, n\}$ or $x^* \neq x_{j^*}$, where $R_1, \dots, R_n$ are the honestly computed accumulator values. Because Algorithm~\ref{algo:simple_vermem} rejects $j^* \leq 0$ or $j^* > n$, we must have $1 \leq j^* \leq n$ and $x^* \neq x_{j^*}$.
 
 Let $i_0 = n > i_1 > \dots > i_L = j^*$ be the sequence of indices visited during $\textsc{VerMem}(R_n, n, j^*, \pi^*, x^*)$, let $\tilde{R}_{i_0} = R_n, \tilde{R}_{i_1}, \dots, \tilde{R}_{i_L}$ be the hash arguments passed to each recursive call, and let $(x'_{i_t}, P_{i_t}, Q_{i_t}) \in (\{0,1\}^\lambda)^3$ be the triple parsed at step $t$. Acceptance at $t = L$ implies $x'_{j^*} = x^* \neq x_{j^*}$, so there exists a smallest index $t \in \{0, \dots, L\}$ such that $(x'_{i_t}, P_{i_t}, Q_{i_t}) \neq (x_{i_t}, R_{i_t - 1}, R_{\pred(i_t)})$. By minimality of $t$, every preceding step parsed the honest triple, which implies $\tilde{R}_{i_t} = R_{i_t}$. Since step $t$ accepted,
 \[
-  H(x'_{i_t} \| P_{i_t} \| Q_{i_t}) = \tilde{R}_{i_t} = R_{i_t} = H(x_{i_t} \| R_{i_t - 1} \| R_{\pred(i_t)}).
+  H(x'_{i_t} \concat P_{i_t} \concat Q_{i_t}) = \tilde{R}_{i_t} = R_{i_t} = H(x_{i_t} \concat R_{i_t - 1} \concat R_{\pred(i_t)}).
 \]
 Because all six components have fixed length $\lambda$ bits, the two $3\lambda$-bit inputs are distinct and yield an explicit collision in $H$ (extractable in polynomial time by replaying \textsc{Add} on $x_1, \dots, x_n$ and comparing step by step). By collision resistance of $H$, $\mathcal{A}$ succeeds with probability at most $\negl(\lambda)$.
 \end{proof}
@@ -406,57 +402,51 @@ As shown in the proof of Theorem~\ref{thm:simple}, more precisely the size of th
 
 \section{Second scheme: Merkleized back-links}\label{sec:smart_accumulator}
 
-In this section we sketch the modifications to the above scheme to obtain a different trade-off in running time; namely, we modify the commitment for the $k$-th element to include the roots for $O(\log k)$ previous elements instead of two. This will allow one to obtain proof size $O(\log n \log \log n)$, at the cost of a slightly worse insertion cost $O(\log \log n)$.
+In this section we present a modification to the above scheme to obtain a different trade-off in running time; namely, we modify the commitment for the $k$-th element to include the roots for $O(\log k)$ previous elements instead of two. This will allow one to obtain proof size $O(\log n \log \log n)$, at the cost of a slightly worse insertion cost $O(\log \log n)$.
 
 \begin{sloppypar}
-The main observation is that since $\pred(k)$ is the number obtained by zero-ing the least significant 1 of $k$, in the above construction we end up revealing a sequence of past commitments corresponding to the sequence $\pred(k), \pred(\pred(k)), \dots$ and so on, until we reach a number $k'$ such that $\pred(k')$ is too small. Moreover, observe that all the commitments in the sequence $R_k, R_{\pred(k)}, \dots, R_{k'}$ are indeed available as elements of the array $S$.
+The main observation is that since $\pred(k)$ is the number obtained by zeroing the least significant 1 of $k$, in the above construction we end up revealing a sequence of past commitments corresponding to the sequence $\pred(k), \pred(\pred(k)), \dots$ and so on, until we reach a number $k'$ such that $\pred(k')$ is too small. Moreover, observe that all the commitments in the sequence $R_k, R_{\pred(k)}, \dots, R_{k'}$ are indeed available as elements of the array $S$.
 \end{sloppypar}
 
 Based on these observations, we modify the above construction as follows:
 \begin{itemize}
     \item The accumulator's operator stores and maintains in its state the entire Merkle tree that has the elements of the array $S$ as leaves; let $M_k$ be the value in the root of this Merkle tree after $k$ elements have been added (we also define $M_0 = \mathsf{NIL}$).
-    \item We define $R_k := H(x_k \| M_{k - 1})$, in order to commit to both the element $x_k$ and the state of the whole array $S$ prior to the insertion of $x_k$.
+    \item We define $R_k := H(x_k \concat M_{k - 1})$, in order to commit to both the element $x_k$ and the state of the whole array $S$ prior to the insertion of $x_k$.
 \end{itemize}
 
 As the size of the array $S$ is $\left\lfloor \log k \right\rfloor + 1$, it follows that it is possible to reveal a specific leaf of the Merkle tree by revealing $O(\log \log k)$ hashes. This allows one to modify the witness generation (and similarly the witness verification) algorithm as follows: instead of recurring over $\pred(i)$ or $i - 1$, we recur over $\rpred(j, i - 1)$, that is, over $\pred_t(i - 1)$ for the largest $t$ such that $\pred_t(i - 1) \geq j$.
 
 The cost of updating the Merkle tree when an element of the array $S$ is modified (or appended) is $O(\log \log k)$ as well, since only the hashes from a leaf to the root need to be recomputed by the accumulator operator.
 
-The accumulator manager keeps a dynamic Merkle tree that is initially empty. See Section~\ref{sec:merkle_trees} in the Appendix for details on dynamic Merkle trees.
+The accumulator's operator keeps a dynamic Merkle tree that is initially empty. See Appendix~\ref{sec:merkle_trees} for details on dynamic Merkle trees.
 
 \paragraph{Element insertion}
 
 Adding an element is very similar to Algorithm~\ref{algo:simple_add}, the only substantial difference being that the array $S$ is replaced with a dynamic Merkle tree that contains as leaves exactly the same elements that the array $S$ stored in the first construction. The value of the accumulator is computed as $\mathit{accValue}$ and (for $k \geq 1$) is always equal to the leaf of $\mathit{merkleTree}$ with index $\zeros(k)$.
 
-\vspace{14pt}
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{Add}}
 \printlcs{$x$}\\
  $M \gets \mathit{merkleTree}.\mathrm{root}$\;
  $k \gets k + 1$\;
- $\mathit{accValue} \gets H(x \| M)$\;
+ $\mathit{accValue} \gets H(x \concat M)$\;
  $\mathit{merkleTree}.\mathrm{set}(\zeros(k), \mathit{accValue})$\;
  \caption{Inserting element $x$}
  \label{algo:smart_add}
 \end{algorithm}
-\vspace{14pt}
 
 \paragraph{Witness generation}
 
-We assume that the algorithm for witness generation has access to each past Merkle tree used by the structure; namely, $\mathit{merkleTree}_{i}$ is the Merkle tree after the $i$-th element was added. Note that if all the values of $R_i$ for each $i$ are stored, then $\mathit{merkleTree}_i$ can be computed in logarithmic time. This can be obtained without storing any additional value other than each $R_i$.\footnote{We believe this is efficient enough for many applications. At the cost of increased memory occupation of $O(\log \log n)$ hashes per element and a more complex implementation of the dynamic Merkle trees it is possible to memorize each of those Merkle trees and avoid such recomputation.}
-% TODO: smarter constructions are possible
+We assume that the algorithm for witness generation has access to each past Merkle tree used by the structure; namely, $\mathit{merkleTree}_{i}$ is the Merkle tree after the $i$-th element was added. Note that if all the values of $R_i$ for each $i$ are stored, then $\mathit{merkleTree}_i$ can be computed in logarithmic time. This can be obtained without storing any additional value other than each $R_i$.\footnote{We believe this is efficient enough for many applications. At the cost of increased memory occupation of $O(\log \log n)$ hashes per element and a persistent implementation of the dynamic Merkle tree, it is possible to store all past Merkle trees and avoid such recomputation.}
 
-
-Similarly to Algorithm~\ref{algo:simple_memwitcreate}, the witness for $x_j$ starting from $R_i$ is obtained by concatenating the opening of the commitment for $R_i$ with the Merkle proof of the appropriate leaf of $\mathit{merkleTree}_{i - 1}$ equal to $R_{i'}$ for an appropriately chosen $i'$, and then (recursively) the witness for $x_j$ starting from $R_{i'}$. The recursion terminates if $i = j$.
+Similarly to Algorithm~\ref{algo:simple_memwitcreate}, the witness for $x_j$ starting from $R_i$ is obtained by concatenating the opening of the commitment for $R_i$ with the Merkle proof of the appropriate leaf of $\mathit{merkleTree}_{i - 1}$ equal to $R_{i'}$ for an appropriately chosen $i'$, and then (recursively) the witness for $x_j$ starting from $R_{i'}$.\footnote{In practice, $R_{i'}$ can be omitted from the witness and recomputed during verification as $H(x_{i'} \concat M_{i' - 1})$ from the next recursive step, saving one hash per step; we include $R_{i'}$ explicitly for clarity.} The recursion terminates if $i = j$.
 
 \begin{remark}
 A prover that only wishes to maintain a witness for a single element $x_j$ does not need to store past Merkle trees at all: by updating its witness incrementally as new elements arrive (see below), it only needs to maintain the current Merkle tree $\mathit{merkleTree}_k$ (of size $O(\log n)$) together with its current witness (of size $O(\log n \log \log n)$).
 \end{remark}
 
-
-\vspace{14pt}
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetAlgoNoLine
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{MemWitCreate}}
@@ -466,42 +456,42 @@ A prover that only wishes to maintain a witness for a single element $x_j$ does 
  \If{$i > j$}{
    $i' \gets \rpred(j, i - 1)$\\
    $\mathit{merkleProof} \gets \mathit{merkleTree}_{i - 1}.\mathrm{proveLeaf}(\zeros(i'))$\\
-   $\pi \gets \pi \| R_{i'} \| \mathit{merkleProof} \|$ \textsc{MemWitCreate}($i', j$)\\
+   $\pi \gets \pi \concat R_{i'} \concat \mathit{merkleProof} \concat$ \textsc{MemWitCreate}($i', j$)\\
  }
  \Return $\pi$
  \caption{Generating a witness for $x_j$ starting from $i$}
  \label{algo:smart_memwitcreate}
 \end{algorithm}
-\vspace{14pt}
 
 \paragraph{Witness verification}
 
-The algorithm for witness verification mirrors Algorithm~\ref{algo:smart_memwitcreate}: it first checks that $0 < j \leq i$, parses the first two $\lambda$-bit elements $x', M$ of the witness, and verifies that $H(x' \| M) = R_i$. If $i = j$, it checks that $x' = x$ and that no trailing elements remain. Otherwise ($i > j$), the second element $M$ must be the Merkle root of the tree of size $m = 1 + \lfloor \log(i - 1) \rfloor$ after $x_{i-1}$ was inserted; therefore, the verifier computes $i' = \rpred(j, i-1)$ and $\mathit{leafIndex} = \zeros(i')$, determines the exact Merkle proof length $\ell$ for leaf $\mathit{leafIndex}$ in a left-complete tree of size $m$ (see Appendix~\ref{sec:merkle_trees}), parses $L$ and the $\ell$-hash Merkle proof $\pi_M$, verifies the Merkle proof for $R_{i'} = L$, and recursively verifies that the remaining part of the witness is a valid witness for $x_j$ starting from $R_{i'}$.
+The algorithm for witness verification mirrors Algorithm~\ref{algo:smart_memwitcreate}: it first checks that $0 < j \leq i$, parses the first two $\lambda$-bit elements $x', M$ of the witness, and verifies that $H(x' \concat M) = R_i$. If $i = j$, it checks that $x' = x$ and that no trailing elements remain ($|\pi'| = 0$). Otherwise ($i > j$), the second element $M$ must be the Merkle root of the tree of size $m = 1 + \lfloor \log(i - 1) \rfloor$ after $x_{i-1}$ was inserted; therefore, the verifier computes $i' = \rpred(j, i-1)$ and $\mathit{leafIndex} = \zeros(i')$, determines the exact Merkle proof length $\ell$ for leaf $\mathit{leafIndex}$ in a left-complete tree of size $m$ (see Appendix~\ref{sec:merkle_trees}), parses $L$ and the $\ell$-hash Merkle proof $\pi_M$, verifies the Merkle proof for $R_{i'} = L$, and recursively verifies that the remaining part of the witness is a valid witness for $x_j$ starting from $R_{i'}$.
 
 The pseudocode in Algorithm~\ref{algo:smart_vermem} describes the idea in more detail.
 
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetAlgoNoLine
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{VerMem}}
 \printlcs{$R_i, i, j, \pi, x$}\\
 \Indp
- \If{$j \leq 0$ \textbf{or} $j > i$}{
+ \If{$j \leq 0 \lor j > i$}{
    \Return 0
  }
- Parse $\pi$ as $x', M, \pi'$, where $x', M \in \{0,1\}^\lambda$ are the first two elements of $\pi$, and $\pi'$ is the rest of the list; if parsing fails, \Return 0.\\
- 
- \If{$H(x' \| M) \neq R_i$}{
+ Parse $\pi$ as $x', M, \pi'$ with $x', M \in \{0,1\}^\lambda$\;
+ \lIf{parsing fails}{\Return 0}
+ \If{$H(x' \concat M) \neq R_i$}{
    \Return 0
  }
  \eIf{$i = j$}{
-   \leIf{$x = x'$ \textbf{and} $\pi'$ is empty}{\Return 1}{\Return 0}
+   \leIf{$x = x' \land |\pi'| = 0$}{\Return 1}{\Return 0}
  }{
    $i' \gets \rpred(j, i - 1)$\\
    $\mathit{leafIndex} \gets \zeros(i')$\\
    $m \gets 1 + \lfloor \log(i - 1) \rfloor$\\
    Let $\ell$ be the depth of leaf $\mathit{leafIndex}$ in a left-complete tree of size $m$ (Appendix~\ref{sec:merkle_trees}).\\
-   Parse $\pi'$ as $L, \pi_M, \pi''$, where $L \in \{0,1\}^\lambda$, $\pi_M$ consists of $\ell$ elements in $\{0,1\}^\lambda$, and $\pi''$ is the rest of the list; if parsing fails, \Return 0.\\
+   Parse $\pi'$ as $L, \pi_M, \pi''$ with $L \in \{0,1\}^\lambda$ and $\pi_M \in (\{0,1\}^\lambda)^\ell$\;
+   \lIf{parsing fails}{\Return 0}
    \eIf{\textsc{MerkleProofVerify}$(M, L, \mathit{leafIndex}, m, \pi_M) = 1$}{
      \Return \textsc{VerMem}($L$, $i'$, $j$, $\pi''$, $x$)\\
    }{
@@ -511,14 +501,10 @@ The pseudocode in Algorithm~\ref{algo:smart_vermem} describes the idea in more d
  \caption{Verifying that $\pi$ is a valid proof that $x_j = x$, given $R_i$.}
  \label{algo:smart_vermem}
 \end{algorithm}
-\vspace{14pt}
-
-
-
 
 \paragraph{Witness update}
 
-As in the first construction, a party observing the accumulator can incrementally update a witness $\pi$ for $x_j$ ($1 \leq j < k$) from $R_{k - 1}$ to $R_k$ when a new element $x_k$ is inserted, while maintaining only its local copy of the current dynamic Merkle tree (size $O(\log k)$) and the witness $\pi$ itself.
+As in the first construction, a party observing the accumulator can incrementally update a witness $\pi$ for $x_j$ ($1 \leq j < k$) from $R_{k - 1}$ to $R_k$ when a new element $x_k$ is inserted, while maintaining only its local copy of the current dynamic Merkle tree (size $O(\log k)$) and the witness $\pi$ itself: when $x_j$ is inserted, the party initializes its witness in $O(1)$ time as $(x_j, M_{j - 1})$, and then applies \textsc{WitUpdate} upon each subsequent insertion.
 
 View $\pi$ as a list (or stack) of \emph{step blocks}: the final block is $(x_j, M_{j - 1})$, and each preceding block has the form $\sigma_i = (x_i, M_{i - 1}, R_{i'}, \mathit{merkleProof})$, where $i' = \rpred(j, i - 1)$ and $|\sigma_i| = O(\log \log i)$. When $x_k$ arrives, let $\mathit{merkleTree}_{k - 1}$ be the current Merkle tree prior to inserting $x_k$, and let $i' = \rpred(j, k - 1)$ and $\mathit{leafIndex} = \zeros(i')$. The party forms the new leading block
 \[
@@ -531,8 +517,7 @@ where $R_{i'}$ is the value of leaf $\mathit{leafIndex}$ in $\mathit{merkleTree}
 \end{itemize}
 Finally, the party advances its local Merkle tree to $\mathit{merkleTree}_k$ by running Algorithm~\ref{algo:smart_add}.
 
-\vspace{14pt}
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \SetAlgoNoLine
 \SetKwFunction{printlcs}{\hspace{-8pt}\textsc{WitUpdate}}
@@ -551,31 +536,30 @@ Finally, the party advances its local Merkle tree to $\mathit{merkleTree}_k$ by 
  \caption{Updating a witness $\pi$ for $x_j$ from $R_{k - 1}$ to $R_k$.}
  \label{algo:smart_witupdate}
 \end{algorithm}
-\vspace{14pt}
 
-Computing $\mathit{merkleTree}_{k - 1}.\mathrm{proveLeaf}(\mathit{leafIndex})$ takes $O(\log \log k)$ time, removing/prepending a single block of size $O(\log \log k)$ takes $O(\log \log k)$ time, and updating the local left-complete Merkle tree via $\mathit{merkleTree}.\mathrm{set}$ takes $O(\log \log k)$ worst-case time (Appendix~\ref{sec:merkle_trees}). Thus, the worst-case cost of a witness update is $O(\log \log n)$.
+Computing $i' = \rpred(j, k - 1)$ takes $O(1)$ word operations (Section~\ref{sec:definition}), computing $\mathit{merkleTree}_{k - 1}.\mathrm{proveLeaf}(\mathit{leafIndex})$ takes $O(\log \log k)$ time, removing/prepending a single block of size $O(\log \log k)$ takes $O(\log \log k)$ time, and updating the local left-complete Merkle tree via $\mathit{merkleTree}.\mathrm{set}$ takes $O(\log \log k)$ worst-case time (Appendix~\ref{sec:merkle_trees}). Thus, the worst-case cost of a witness update is $O(\log \log n)$.
 
 \subsection{Analysis}
 \begin{theorem}\label{thm:smart}
-Assuming $H$ is a collision-resistant hash function, the construction defined above is a correct and collision-free strong additive accumulator (Definitions~\ref{def:correctness} and~\ref{def:soundness}) with $O(\log \log n)$ worst-case insertion cost, succinct accumulator value of size $O(1)$, public update state of size $O(\log n)$, proof size $O(\log n \log \log n)$, and worst-case witness update cost $O(\log \log n)$.
+Assuming $H$ is a collision-resistant hash function, the construction defined above is a correct and collision-free strong additive accumulator (Definitions~\ref{def:correctness} and~\ref{def:soundness}) with $O(\log \log n)$ worst-case insertion cost, succinct accumulator value of size $O(1)$, public update state of size $O(\log n)$, proof size and verification time $O(\log n \log \log n)$, and worst-case witness update cost $O(\log \log n)$.
 \end{theorem}
 
 \begin{proof}
 We establish the state invariant, complexity bounds, correctness, and collision-freeness using Theorem~\ref{thm:merkle}.
 
 \paragraph{State invariant, insertion cost, and space.}
-We first verify by induction on $k \geq 1$ that before calling $\mathit{merkleTree}.\mathrm{set}(\zeros(k), \mathit{accValue})$ in Algorithm~\ref{algo:smart_add}, we always have $0 \leq \zeros(k) \leq |S|$, and after $k$ insertions the tree has $|S| = \lfloor \log k \rfloor + 1$ leaves storing the same hook values as $S[0], \dots, S[\lfloor \log k \rfloor]$ in Section~\ref{sec:simple_accumulator}. For $k = 1$, $|S| = 0$ and $\zeros(1) = 0 = |S|$, so leaf $0$ is appended with $R_1 = H(x_1 \| M_0)$ and $|S|$ becomes $1 = \lfloor \log 1 \rfloor + 1$. For $k \geq 2$, by the inductive hypothesis $|S| = \lfloor \log(k - 1) \rfloor + 1$: if $k = 2^m$ is a power of $2$, then $\zeros(k) = m = \lfloor \log(2^m - 1) \rfloor + 1 = |S|$, so leaf $m$ is appended and $|S|$ becomes $m + 1 = \lfloor \log k \rfloor + 1$; otherwise $\zeros(k) < \lfloor \log k \rfloor = \lfloor \log(k - 1) \rfloor < |S|$, so an existing leaf is updated and $|S|$ remains $\lfloor \log k \rfloor + 1$. In every case, leaf $b$ of $\mathit{merkleTree}_k$ equals $R_{k'}$ for the largest $1 \leq k' \leq k$ with $\zeros(k') = b$, and $R_k = H(x_k \| M_{k - 1})$.
+We first verify by induction on $k \geq 1$ that before calling $\mathit{merkleTree}.\mathrm{set}(\zeros(k), \mathit{accValue})$ in Algorithm~\ref{algo:smart_add}, we always have $0 \leq \zeros(k) \leq |S|$, and after $k$ insertions the tree has $|S| = \lfloor \log k \rfloor + 1$ leaves storing the same hook values as $S[0], \dots, S[\lfloor \log k \rfloor]$ in Section~\ref{sec:simple_accumulator}. For $k = 1$, $|S| = 0$ and $\zeros(1) = 0 = |S|$, so leaf $0$ is appended with $R_1 = H(x_1 \concat M_0)$ and $|S|$ becomes $1 = \lfloor \log 1 \rfloor + 1$. For $k \geq 2$, by the inductive hypothesis $|S| = \lfloor \log(k - 1) \rfloor + 1$: if $k = 2^m$ is a power of $2$, then $\zeros(k) = m = \lfloor \log(2^m - 1) \rfloor + 1 = |S|$, so leaf $m$ is appended and $|S|$ becomes $m + 1 = \lfloor \log k \rfloor + 1$; otherwise $\zeros(k) < \lfloor \log k \rfloor = \lfloor \log(k - 1) \rfloor < |S|$, so an existing leaf is updated and $|S|$ remains $\lfloor \log k \rfloor + 1$. In every case, leaf $b$ of $\mathit{merkleTree}_k$ equals $R_{k'}$ for the largest $1 \leq k' \leq k$ with $\zeros(k') = b$, and $R_k = H(x_k \concat M_{k - 1})$.
 
 By Theorem~\ref{thm:merkle}, $\mathit{merkleTree}.\mathrm{set}$ runs in $O(\log |S|) = O(\log \log k) = O(\log \log n)$ worst-case time, so insertion takes $O(\log \log n)$ worst-case time. A left-complete tree with $|S| = \lfloor \log n \rfloor + 1$ leaves has $2|S| - 1 = O(\log n)$ nodes, giving public update state size $O(\log n)$ and succinct accumulator value $A_n = (n, R_n)$ of size $O(1)$.
 
 We also note the following \emph{leaf-presence property}: for any $0 < j < i$, let $i' = \rpred(j, i - 1)$ and $b = \zeros(i')$. Because $i' = \pred_t(i - 1) \geq j \geq 1$ is obtained by zeroing the $t$ lowest $1$-bits of $i - 1$, we can write $i - 1 = i' + u$ where every $1$-bit of $u$ lies strictly below bit $b$. Hence $i' \leq i - 1 < i' + 2^b$, so no integer in $(i', i - 1]$ is divisible by $2^b$. Consequently, $i'$ is the largest integer $\leq i - 1$ with $\zeros(\cdot) = b$, which means leaf $b$ of $\mathit{merkleTree}_{i - 1}$ exists ($b \leq \lfloor \log(i - 1) \rfloor$) and equals $R_{i'}$.
 
 \paragraph{Correctness and witness update cost.}
-For fresh witnesses, we prove by strong induction on $i - j \geq 0$ (for $1 \leq j \leq i$) that $\textsc{VerMem}(R_i, i, j, \textsc{MemWitCreate}(i, j), x_j) = 1$. If $i = j$, Algorithm~\ref{algo:smart_memwitcreate} returns $(x_j, M_{j - 1}) \in (\{0,1\}^\lambda)^2$ with empty remainder, and Algorithm~\ref{algo:smart_vermem} checks $H(x_j \| M_{j - 1}) = R_j$ and accepts. If $i > j$, then $i' = \rpred(j, i - 1)$ satisfies $j \leq i' \leq i - 1 < i$. By the leaf-presence property, leaf $\mathit{leafIndex} = \zeros(i')$ of $\mathit{merkleTree}_{i - 1}$ (of size $m = 1 + \lfloor \log(i - 1) \rfloor$) stores $R_{i'}$. By Theorem~\ref{thm:merkle}, $\mathit{merkleProof} = \mathit{merkleTree}_{i - 1}.\mathrm{proveLeaf}(\mathit{leafIndex})$ has the exact depth $\ell$ computed by Algorithm~\ref{algo:smart_vermem} and satisfies $\textsc{MerkleProofVerify}(M_{i - 1}, R_{i'}, \mathit{leafIndex}, m, \mathit{merkleProof}) = 1$. Algorithm~\ref{algo:smart_vermem} then recurses on $(R_{i'}, i', j, \pi'', x_j)$ and accepts by the inductive hypothesis.
+For fresh witnesses, we prove by strong induction on $i - j \geq 0$ (for $1 \leq j \leq i$) that $\textsc{VerMem}(R_i, i, j, \textsc{MemWitCreate}(i, j), x_j) = 1$. If $i = j$, Algorithm~\ref{algo:smart_memwitcreate} returns $(x_j, M_{j - 1}) \in (\{0,1\}^\lambda)^2$ with empty remainder, and Algorithm~\ref{algo:smart_vermem} checks $H(x_j \concat M_{j - 1}) = R_j$ and accepts. If $i > j$, then $i' = \rpred(j, i - 1)$ satisfies $j \leq i' \leq i - 1 < i$. By the leaf-presence property, leaf $\mathit{leafIndex} = \zeros(i')$ of $\mathit{merkleTree}_{i - 1}$ (of size $m = 1 + \lfloor \log(i - 1) \rfloor$) stores $R_{i'}$. By Theorem~\ref{thm:merkle}, $\mathit{merkleProof} = \mathit{merkleTree}_{i - 1}.\mathrm{proveLeaf}(\mathit{leafIndex})$ has the exact depth $\ell$ computed by Algorithm~\ref{algo:smart_vermem} and satisfies $\textsc{MerkleProofVerify}(M_{i - 1}, R_{i'}, \mathit{leafIndex}, m, \mathit{merkleProof}) = 1$. Algorithm~\ref{algo:smart_vermem} then recurses on $(R_{i'}, i', j, \pi'', x_j)$ and accepts by the inductive hypothesis.
 
-For updated witnesses, let $1 \leq j < k$ and $i' = \rpred(j, k - 1)$, and suppose $\pi = \textsc{MemWitCreate}(k - 1, j)$. If $i' = k - 1$, then $\textsc{MemWitCreate}(k, j) = \sigma_k \| \textsc{MemWitCreate}(k - 1, j)$, matching Algorithm~\ref{algo:smart_witupdate}. If $i' < k - 1$, then $k - 1 > j$ and $\pred(k - 1) \geq j$. Writing $k - 1 = A \cdot 1 \cdot 0^a$ with $a = \zeros(k - 1)$, we have $\pred(k - 1) = A \cdot 0 \cdot 0^a \geq j$ and $k - 2 = A \cdot 0 \cdot 1^a$. Applying $\pred$ $a$ times to $k - 2$ yields $\pred(k - 1) \geq j$, so $\rpred(j, k - 2) = \rpred(j, \pred(k - 1)) = \rpred(j, k - 1) = i'$. Therefore $\textsc{MemWitCreate}(k - 1, j) = \sigma_{k - 1} \| \textsc{MemWitCreate}(i', j)$, and replacing the single leading block $\sigma_{k - 1}$ with $\sigma_k$ yields $\textsc{MemWitCreate}(k, j)$. Generating $\mathit{merkleProof}$ takes $O(\log \log k)$ time, replacing/prepending a block of size $O(\log \log k)$ takes $O(\log \log k)$ time, and advancing the local Merkle tree takes $O(\log \log k)$ worst-case time by Theorem~\ref{thm:merkle}, giving $O(\log \log n)$ worst-case witness update cost.
+For updated witnesses, let $1 \leq j < k$ and $i' = \rpred(j, k - 1)$, and suppose $\pi = \textsc{MemWitCreate}(k - 1, j)$. If $i' = k - 1$, then $\textsc{MemWitCreate}(k, j) = \sigma_k \concat \textsc{MemWitCreate}(k - 1, j)$, matching Algorithm~\ref{algo:smart_witupdate}. If $i' < k - 1$, then $k - 1 > j$ and $\pred(k - 1) \geq j$. Writing $k - 1 = A \cdot 1 \cdot 0^a$ with $a = \zeros(k - 1)$, we have $\pred(k - 1) = A \cdot 0 \cdot 0^a \geq j$ and $k - 2 = A \cdot 0 \cdot 1^a$. Applying $\pred$ $a$ times to $k - 2$ yields $\pred(k - 1) \geq j$, so $\rpred(j, k - 2) = \rpred(j, \pred(k - 1)) = \rpred(j, k - 1) = i'$. Therefore $\textsc{MemWitCreate}(k - 1, j) = \sigma_{k - 1} \concat \textsc{MemWitCreate}(i', j)$, and replacing the single leading block $\sigma_{k - 1}$ with $\sigma_k$ yields $\textsc{MemWitCreate}(k, j)$. Generating $\mathit{merkleProof}$ takes $O(\log \log k)$ time, computing $i' = \rpred(j, k - 1)$ takes $O(1)$ word operations (Section~\ref{sec:definition}), replacing/prepending a block of size $O(\log \log k)$ takes $O(\log \log k)$ time, and advancing the local Merkle tree takes $O(\log \log k)$ worst-case time by Theorem~\ref{thm:merkle}, giving $O(\log \log n)$ worst-case witness update cost.
 
-\paragraph{Proof size.}
+\paragraph{Proof size and verification time.}
 We bound the number of recursive transitions in $\textsc{MemWitCreate}(n, j)$ for $j = n - k$ ($1 \leq j \leq n$). If $k = 0$, the witness has $2$ elements. Otherwise $k \geq 1$; let $m := \lfloor \log k \rfloor + 1$ (so $k < 2^m$), and let $r \geq 0$ be the highest bit where $n$ and $j$ differ, writing $n = P + 2^r + u$ and $j = P + v$ with $0 \leq u, v < 2^r$.
 
 Consider the first transition $i_1 = \rpred(j, n - 1)$:
@@ -587,28 +571,32 @@ Thus, after at most $1$ transition, either the recursion has terminated or we ar
 
 We prove by induction on $s \geq 0$ that from any $i$ with $i - 1 = P' + (2^s - 1)$ and $j = P' + v'$ ($0 \leq v' \leq 2^s - 1$), $\textsc{MemWitCreate}(i, j)$ takes at most $s + 1$ transitions. For $s = 0$, $i - 1 = P' = j$, so $i' = j$ in $1$ transition. For $s \geq 1$, applying $\pred$ repeatedly to $P' + (2^s - 1) = P' + 1^s_2$ yields $P' + 1^s_2, P' + 1^{s - 1} 0, \dots, P' + 0^s$. Let $q \in \{0, \dots, s\}$ be the number of leading $1$-bits in the $s$-bit representation of $v'$. If $q = s$, then $v' = 2^s - 1$ and $i' = i - 1 = j$ in $1$ transition. If $q < s$, bit $s - 1 - q$ of $v'$ is $0$: if all lower $s - 1 - q$ bits of $v'$ are also $0$, then $P' + 1^q 0^{s - q} = j$, so $i' = j$ in $1$ transition; otherwise $P' + 1^q 0^{s - q} < j < P' + 1^{q + 1} 0^{s - 1 - q}$, so $i' = \rpred(j, P' + 1^s_2) = P' + 1^{q + 1} 0^{s - 1 - q}$. Then $i' - 1 = P' + 1^q 0 1^{s - 1 - q} = P'' + (2^{s'} - 1)$ with $P'' = P' + 1^q 0^{s - q}$ and $s' = s - 1 - q \leq s - 1$, where $j$ also has prefix $P''$ on all bits $\geq s'$. By the inductive hypothesis, reaching $j$ from $i'$ takes at most $s' + 1 \leq s$ transitions, giving at most $s + 1$ transitions in total.
 
-Overall, $\textsc{MemWitCreate}(n, n - k)$ performs at most $1 + (s + 1) \leq m + 2 = \lfloor \log k \rfloor + 3$ transitions. Each transition emits a step block $\sigma_i$ containing $3$ hashes plus a Merkle proof of at most $\lceil \log(1 + \lfloor \log(n - 1) \rfloor) \rceil = O(\log \log n)$ hashes (Theorem~\ref{thm:merkle}), plus $2$ elements for the final base case. Hence the proof size for element $n - k$ (with $k \geq 2$) is $O(\log k \log \log n)$, and for any element is $O(\log n \log \log n)$.
+Overall, $\textsc{MemWitCreate}(n, n - k)$ performs at most $1 + (s + 1) \leq m + 2 = \lfloor \log k \rfloor + 3$ transitions. Each transition emits a step block $\sigma_i$ containing $3$ hashes plus a Merkle proof of at most $\lceil \log(1 + \lfloor \log(n - 1) \rfloor) \rceil = O(\log \log n)$ hashes (Theorem~\ref{thm:merkle}), plus $2$ elements for the final base case. Because Algorithm~\ref{algo:smart_vermem} evaluates one commitment hash and verifies one Merkle proof of length $O(\log \log n)$ per transition, both proof size and verification time are $O(\log k \log \log n)$ for $k \geq 2$, and $O(\log n \log \log n)$ for any element.
 
 \paragraph{Collision-freeness.}
 We again prove positional binding. Suppose a PPT adversary $\mathcal{A}(H)$ outputs $((x_1, \dots, x_n), x^*, (j^*, \pi^*))$ with $\textsc{VerMem}(R_n, n, j^*, \pi^*, x^*) = 1$ and either $j^* \notin \{1, \dots, n\}$ or $x^* \neq x_{j^*}$. Because Algorithm~\ref{algo:smart_vermem} rejects $j^* \leq 0$ or $j^* > n$, we have $1 \leq j^* \leq n$ and $x^* \neq x_{j^*}$.
 
 Let $i_0 = n > i_1 > \dots > i_L = j^*$ be the indices visited during $\textsc{VerMem}(R_n, n, j^*, \pi^*, x^*)$, let $\tilde{R}_{i_0} = R_n, \tilde{R}_{i_1}, \dots, \tilde{R}_{i_L}$ be the hashes passed to each call, and let $(x'_{i_t}, M'_{i_t - 1})$ (and for $t < L$, $L_t = \tilde{R}_{i_{t + 1}}$ and $\pi_{M, t}$) be the parsed values at step $t$. Starting from $\tilde{R}_{i_0} = R_{i_0}$, we trace $t = 0, 1, \dots, L$:
 \begin{itemize}
-    \item If $\tilde{R}_{i_t} = R_{i_t}$, Algorithm~\ref{algo:smart_vermem} verifies $H(x'_{i_t} \| M'_{i_t - 1}) = R_{i_t} = H(x_{i_t} \| M_{i_t - 1})$ with all components in $\{0,1\}^\lambda$. If $(x'_{i_t}, M'_{i_t - 1}) \neq (x_{i_t}, M_{i_t - 1})$, this immediately yields a collision in $H$.
+    \item If $\tilde{R}_{i_t} = R_{i_t}$, Algorithm~\ref{algo:smart_vermem} verifies $H(x'_{i_t} \concat M'_{i_t - 1}) = R_{i_t} = H(x_{i_t} \concat M_{i_t - 1})$ with all components in $\{0,1\}^\lambda$. If $(x'_{i_t}, M'_{i_t - 1}) \neq (x_{i_t}, M_{i_t - 1})$, this immediately yields a collision in $H$.
     \item Otherwise $M'_{i_t - 1} = M_{i_t - 1}$ is the honest Merkle root of $\mathit{merkleTree}_{i_t - 1}$ (size $m_t = 1 + \lfloor \log(i_t - 1) \rfloor$). For $t < L$, Algorithm~\ref{algo:smart_vermem} verifies $\textsc{MerkleProofVerify}(M_{i_t - 1}, L_t, \zeros(i_{t + 1}), m_t, \pi_{M, t}) = 1$, whereas by the leaf-presence property leaf $\zeros(i_{t + 1})$ of $\mathit{merkleTree}_{i_t - 1}$ equals $R_{i_{t + 1}}$. If $L_t \neq R_{i_{t + 1}}$, then $(L_t, \pi_{M, t})$ and the honest opening $(R_{i_{t + 1}}, \mathit{merkleTree}_{i_t - 1}.\mathrm{proveLeaf}(\zeros(i_{t + 1})))$ break position binding of Theorem~\ref{thm:merkle} and yield a collision in $H$. Otherwise $\tilde{R}_{i_{t + 1}} = L_t = R_{i_{t + 1}}$.
 \end{itemize}
-If no collision occurs before $t = L$, then $\tilde{R}_{j^*} = R_{j^*}$ while $x'_{j^*} = x^* \neq x_{j^*}$, yielding a collision $H(x'_{j^*} \| M'_{j^* - 1}) = H(x_{j^*} \| M_{j^* - 1})$. Since the reduction can replay \textsc{Add} on $x_1, \dots, x_n$ and reconstruct each of the $L \leq \lfloor \log n \rfloor + 3$ trees $\mathit{merkleTree}_{i_t - 1}$ in $O(\log n)$ time, a collision in $H$ is extracted in polynomial time whenever $\mathcal{A}$ succeeds. Hence $\mathcal{A}$'s success probability is at most $\negl(\lambda)$.
+If no collision occurs before $t = L$, then $\tilde{R}_{j^*} = R_{j^*}$ while $x'_{j^*} = x^* \neq x_{j^*}$, yielding a collision $H(x'_{j^*} \concat M'_{j^* - 1}) = H(x_{j^*} \concat M_{j^* - 1})$. Since the reduction can replay \textsc{Add} on $x_1, \dots, x_n$ and reconstruct each of the $L \leq \lfloor \log n \rfloor + 3$ trees $\mathit{merkleTree}_{i_t - 1}$ in $O(\log n)$ time, a collision in $H$ is extracted in polynomial time whenever $\mathcal{A}$ succeeds. Hence $\mathcal{A}$'s success probability is at most $\negl(\lambda)$.
 \end{proof}
 
 \begin{remark}
 As shown in the proof of Theorem~\ref{thm:smart}, more precisely the size of the proof for element $n-k$ (with $k \geq 2$) is $O\left(\log k \log \log n \right)$.
 \end{remark}
 
-\section{Remarks and future extensions}
-The following ideas are still underdeveloped.
+\section{Conclusion and future work}
+
+We presented two strong, hash-based additive accumulators that rely solely on collision-resistant hashing and maintain a constant-size (single-hash) commitment alongside an $O(\log n)$ public update state, achieving $O(1)$ and $O(\log \log n)$ worst-case insertion time with $O(\log^2 n)$ and $O(\log n \log \log n)$ proof size and verification time, respectively. Both schemes also support incremental witness updates and produce shorter, recency-biased proofs for recently appended elements.
+
+Several directions remain open for future work:
 \begin{itemize}
-    \item Both the above schemes can be modified to support simultaneous insertion of a batch of multiple elements at a cost significantly lower than what would be paid by inserting the elements one by one.
-    \item If the whole array $S$ is considered as the accumulator's value (instead of a single hash), the construction also exhibits a property analogous to \emph{low update frequency} as defined in~\cite{RY16} (for which MMRs were recently shown to be essentially optimal~\cite{BCCK25}).
+    \item \emph{Batch insertions:} Both constructions can be adapted to insert a batch of $B$ elements simultaneously at a cost substantially lower than inserting each element individually.
+    \item \emph{Low update frequency:} If the entire array $S$ is exposed as the accumulator's value (instead of a single hash), the construction exhibits a property analogous to \emph{low update frequency} as defined in~\cite{RY16}, for which MMRs were recently shown to be essentially optimal~\cite{BCCK25}.
+    \item \emph{Intermediate trade-offs and lower bounds:} Generalizing the first scheme to commit to $p \geq 1$ spaced back-pointers yields a family of $O(p)$ worst-case insertion schemes with $O((\log n)^{1 + 1/p})$ witness size. Establishing tight lower bounds on the trade-off between worst-case insertion cost, commitment size, and witness size for hash-based additive accumulators remains an interesting open problem.
 \end{itemize}
 
 \section{Acknowledgments}
@@ -650,9 +638,9 @@ We store a Merkle tree for a vector $S = (x_0, \dots, x_{k-1})$ of size $k = |S|
     \item If $k > 1$, let $p = 2^{\lceil \log k \rceil - 1}$ be the largest power of $2$ strictly smaller than $k$. The root is an internal node whose left subtree is the complete binary tree built on $(x_0, \dots, x_{p-1})$, and whose right subtree is recursively the left-complete binary tree built on $(x_p, \dots, x_{k-1})$.
 \end{itemize}
 
-Every internal node has exactly two children: if its left child has value $l$ and its right child has value $r$, then the internal node stores $H(l \| r)$, the hash of the concatenation of the values of its two children. A non-empty tree with $k$ leaves has $k - 1$ internal nodes, no dummy $\mathsf{NIL}$ leaves, and depth $\lceil \log k \rceil$. See Figure~\ref{fig:merkletree} for an example of a left-complete Merkle tree corresponding to a vector $S$ with $6$ leaves.
+Every internal node has exactly two children: if its left child has value $l$ and its right child has value $r$, then the internal node stores $H(l \concat r)$, the hash of the concatenation of the values of its two children. A non-empty tree with $k$ leaves has $k - 1$ internal nodes, no dummy $\mathsf{NIL}$ leaves, and depth $\lceil \log k \rceil$. See Figure~\ref{fig:merkletree} for an example of a left-complete Merkle tree corresponding to a vector $S$ with $6$ leaves.
 
-\begin{figure}[h!]
+\begin{figure}[htbp]
     \centering
     \begin{tikzpicture}[->,>=stealth',level/.style={sibling distance = 7cm/#1,
       level distance = 1.5cm, scale=.99}]
@@ -685,7 +673,7 @@ The $\mathit{merkleTree}.\mathrm{set}(i, x)$ operation proceeds as follows:
 
 To generate a membership proof, $\mathit{merkleTree}.\mathrm{proveLeaf}(i)$ (for $0 \leq i < |S|$) produces the list of the sibling hashes of all nodes along the path from the $i$-th leaf (zero-indexed) to the root (excluding the root, which has no sibling; for $|S| = 1$, this list is empty).
 
-To verify a proof, \textsc{MerkleProofVerify}$(M, x, i, n, w)$ first checks that $n \geq 1$, $0 \leq i < n$, and $M, x \in \{0,1\}^\lambda$ (returning $0$ otherwise). Because the shape of a left-complete tree is uniquely determined by $n$, the verifier reconstructs the sequence of left/right directions from the root to leaf $i$ by initializing $s \gets n$ and $r \gets i$: while $s > 1$, let $p = 2^{\lceil \log s \rceil - 1}$; if $r < p$, record a left step and set $s \gets p$, otherwise record a right step and set $s \gets s - p$ and $r \gets r - p$. Let $\ell$ be the length of this direction sequence (the exact depth of leaf $i$, satisfying $\ell \leq \lceil \log n \rceil$). The verifier checks that $w$ consists of exactly $\ell$ hashes $(w_1, \dots, w_\ell)$ with each $w_t \in \{0,1\}^\lambda$, returning $0$ otherwise. Starting from $h \gets x$, it then processes $w_1, \dots, w_\ell$ in order while traversing the direction sequence in reverse (from leaf to root), updating $h \gets H(h \| w_t)$ for a left step and $h \gets H(w_t \| h)$ for a right step. Finally, it returns $1$ if $h = M$, and $0$ otherwise.
+To verify a proof, \textsc{MerkleProofVerify}$(M, x, i, n, w)$ first checks that $n \geq 1$, $0 \leq i < n$, and $M, x \in \{0,1\}^\lambda$ (returning $0$ otherwise). Because the shape of a left-complete tree is uniquely determined by $n$, the verifier reconstructs the sequence of left/right directions from the root to leaf $i$ by initializing $s \gets n$ and $r \gets i$: while $s > 1$, let $p = 2^{\lceil \log s \rceil - 1}$; if $r < p$, record a left step and set $s \gets p$, otherwise record a right step and set $s \gets s - p$ and $r \gets r - p$. Let $\ell$ be the length of this direction sequence (the exact depth of leaf $i$, satisfying $\ell \leq \lceil \log n \rceil$). The verifier checks that $w$ consists of exactly $\ell$ hashes $(w_1, \dots, w_\ell)$ with each $w_t \in \{0,1\}^\lambda$, returning $0$ otherwise. Starting from $h \gets x$, it then processes $w_1, \dots, w_\ell$ in order while traversing the direction sequence in reverse (from leaf to root), updating $h \gets H(h \concat w_t)$ for a left step and $h \gets H(w_t \concat h)$ for a right step. Finally, it returns $1$ if $h = M$, and $0$ otherwise.
 
 \begin{theorem}\label{thm:merkle}
 Assuming $H$ is a collision-resistant hash function, the left-complete dynamic Merkle tree construction above has the following properties:
@@ -705,26 +693,26 @@ Assuming $H$ is a collision-resistant hash function, the left-complete dynamic M
 Let $T(S)$ denote the canonical left-complete Merkle tree defined recursively on a vector $S = (x_0, \dots, x_{k - 1})$.
 
 \paragraph{Determinism.}
-We show that $\mathit{merkleTree}.\mathrm{set}(i, x)$ always transforms $T(S)$ into $T(S')$, where $S'$ is the updated vector. For leaf updates ($0 \leq i < k$), the tree topology is unchanged and recomputing every ancestor of leaf $i$ updates exactly those nodes whose subtrees contain $i$, yielding $T(S')$. For appends ($i = k$), we argue by induction on $k \geq 0$ that appending $x_k$ to $T(S)$ yields $T(S \| (x_k))$:
+We show that $\mathit{merkleTree}.\mathrm{set}(i, x)$ always transforms $T(S)$ into $T(S')$, where $S'$ is the updated vector. For leaf updates ($0 \leq i < k$), the tree topology is unchanged and recomputing every ancestor of leaf $i$ updates exactly those nodes whose subtrees contain $i$, yielding $T(S')$. For appends ($i = k$), we argue by induction on $k \geq 0$ that appending $x_k$ to $T(S)$ yields $T(S \concat (x_k))$:
 \begin{itemize}
     \item If $k = 0$, a single leaf $x_0$ is created, which equals $T((x_0))$.
-    \item If $k = 2^m$ ($m \geq 0$) is a power of $2$, the descent loop terminates immediately at the root $u = T(S)$ and replaces it with a new internal root having left child $u$ and right child $v = T((x_k))$. Since the largest power of $2$ strictly less than $k + 1 = 2^m + 1$ is $p = 2^m$, this is precisely $T(S \| (x_k))$.
-    \item If $2^m < k < 2^{m + 1}$ is not a power of $2$, then $p = 2^m$ satisfies $p < k + 1 \leq 2^{m + 1}$, so the largest power of $2$ strictly less than $k + 1$ is still $p$. The algorithm leaves the left subtree $T(S[0..p - 1])$ untouched and descends into the right subtree $T(S[p..k - 1])$ of size $k - p < k$. By the inductive hypothesis, this transforms the right subtree into $T(S[p..k - 1] \| (x_k))$, and recomputing the root hash yields $T(S \| (x_k))$.
+    \item If $k = 2^m$ ($m \geq 0$) is a power of $2$, the descent loop terminates immediately at the root $u = T(S)$ and replaces it with a new internal root having left child $u$ and right child $v = T((x_k))$. Since the largest power of $2$ strictly less than $k + 1 = 2^m + 1$ is $p = 2^m$, this is precisely $T(S \concat (x_k))$.
+    \item If $2^m < k < 2^{m + 1}$ is not a power of $2$, then $p = 2^m$ satisfies $p < k + 1 \leq 2^{m + 1}$, so the largest power of $2$ strictly less than $k + 1$ is still $p$. The algorithm leaves the left subtree $T(S[0..p - 1])$ untouched and descends into the right subtree $T(S[p..k - 1])$ of size $k - p < k$. By the inductive hypothesis, this transforms the right subtree into $T(S[p..k - 1] \concat (x_k))$, and recomputing the root hash yields $T(S \concat (x_k))$.
 \end{itemize}
 Because the tree is always $T(S)$, both $\mathit{merkleTree}.\mathrm{root}$ and $\mathit{merkleTree}.\mathrm{proveLeaf}(i)$ depend only on $S$.
 
 \paragraph{Correctness and witness size.}
 We prove by induction on $n \geq 1$ that for every $0 \leq i < n$, the direction sequence computed by \textsc{MerkleProofVerify} matches the root-to-leaf path to leaf $i$ in $T(S)$, has length $\ell \leq \lceil \log n \rceil$, and verifies $w = \mathit{merkleTree}.\mathrm{proveLeaf}(i)$ against $M = T(S).\mathrm{root}$. For $n = 1$ ($i = 0$), the loop does not execute, $\ell = 0 = \lceil \log 1 \rceil$, $w$ is empty, and $h = x_0 = M$, so verification succeeds. For $n > 1$, let $p = 2^{\lceil \log n \rceil - 1}$:
 \begin{itemize}
-    \item If $i < p$, leaf $i$ lies in the left subtree $T(S[0..p - 1])$ of size $p$, and the verifier records a left step and continues on $(p, i)$. By induction, the sub-path has length $\ell' \leq \lceil \log p \rceil = \lceil \log n \rceil - 1$ and reconstructs the left child's hash $h_L$; combining with the final sibling $h_R$ gives $H(h_L \| h_R) = M$ and total length $\ell = 1 + \ell' \leq \lceil \log n \rceil$.
-    \item If $i \geq p$, leaf $i$ lies at index $i - p$ in the right subtree $T(S[p..n - 1])$ of size $n - p \leq p$, and the verifier records a right step and continues on $(n - p, i - p)$. By induction, the sub-path has length $\ell' \leq \lceil \log(n - p) \rceil \leq \lceil \log p \rceil = \lceil \log n \rceil - 1$ and reconstructs the right child's hash $h_R$; combining with the final sibling $h_L$ gives $H(h_L \| h_R) = M$ and total length $\ell = 1 + \ell' \leq \lceil \log n \rceil$.
+    \item If $i < p$, leaf $i$ lies in the left subtree $T(S[0..p - 1])$ of size $p$, and the verifier records a left step and continues on $(p, i)$. By induction, the sub-path has length $\ell' \leq \lceil \log p \rceil = \lceil \log n \rceil - 1$ and reconstructs the left child's hash $h_L$; combining with the final sibling $h_R$ gives $H(h_L \concat h_R) = M$ and total length $\ell = 1 + \ell' \leq \lceil \log n \rceil$.
+    \item If $i \geq p$, leaf $i$ lies at index $i - p$ in the right subtree $T(S[p..n - 1])$ of size $n - p \leq p$, and the verifier records a right step and continues on $(n - p, i - p)$. By induction, the sub-path has length $\ell' \leq \lceil \log(n - p) \rceil \leq \lceil \log p \rceil = \lceil \log n \rceil - 1$ and reconstructs the right child's hash $h_R$; combining with the final sibling $h_L$ gives $H(h_L \concat h_R) = M$ and total length $\ell = 1 + \ell' \leq \lceil \log n \rceil$.
 \end{itemize}
 
 \paragraph{Worst-case update cost.}
 For $|S| = k \leq 1$, $\mathit{merkleTree}.\mathrm{set}$ takes $O(1)$ operations. Updating an existing leaf ($0 \leq i < k$) recomputes at most $\lceil \log k \rceil = O(\log k)$ ancestor hashes. Appending a leaf ($i = k \geq 1$) descends while $s$ is not a power of $2$, setting $s \gets s - 2^{\lceil \log s \rceil - 1} = s - 2^{\lfloor \log s \rfloor}$, which clears the most significant $1$-bit of $s$ at each iteration. Hence the descent performs at most $\lfloor \log k \rfloor$ steps, and rehashing from the new internal node up to the root computes at most $\lfloor \log k \rfloor + 1 = O(\log k)$ hashes in the worst case.
 
 \paragraph{Position binding.}
-Suppose a PPT adversary $\mathcal{A}(H)$ outputs $(M, n, i, x, w, x', w')$ with $x \neq x'$ such that both $\textsc{MerkleProofVerify}(M, x, i, n, w) = 1$ and $\textsc{MerkleProofVerify}(M, x', i, n, w') = 1$. Acceptance implies $n \geq 1$, $0 \leq i < n$, $x, x' \in \{0,1\}^\lambda$, and $|w| = |w'| = \ell$ with all entries in $\{0,1\}^\lambda$, and both calls follow the exact same leaf-to-root direction sequence $(d_1, \dots, d_\ell)$. Let $h_0 = x, h_1, \dots, h_\ell = M$ and $h'_0 = x', h'_1, \dots, h'_\ell = M$ be the intermediate hashes computed by the two verifications. Note that $\ell \geq 1$ (since $\ell = 0$ would force $x = M = x'$). Because $h_0 \neq h'_0$ and $h_\ell = h'_\ell$, there is a smallest $t \in \{1, \dots, \ell\}$ such that $h_{t - 1} \neq h'_{t - 1}$ and $h_t = h'_t$. If $d_t$ is a left step, then $H(h_{t - 1} \| w_t) = H(h'_{t - 1} \| w'_t)$ with $h_{t - 1} \| w_t \neq h'_{t - 1} \| w'_t$ (since all inputs are $\lambda$-bit strings); if $d_t$ is a right step, then $H(w_t \| h_{t - 1}) = H(w'_t \| h'_{t - 1})$ with $w_t \| h_{t - 1} \neq w'_t \| h'_{t - 1}$. In either case we obtain a collision in $H$, so $\mathcal{A}$ succeeds with probability at most $\negl(\lambda)$.
+Suppose a PPT adversary $\mathcal{A}(H)$ outputs $(M, n, i, x, w, x', w')$ with $x \neq x'$ such that both $\textsc{MerkleProofVerify}(M, x, i, n, w) = 1$ and $\textsc{MerkleProofVerify}(M, x', i, n, w') = 1$. Acceptance implies $n \geq 1$, $0 \leq i < n$, $x, x' \in \{0,1\}^\lambda$, and $|w| = |w'| = \ell$ with all entries in $\{0,1\}^\lambda$, and both calls follow the exact same leaf-to-root direction sequence $(d_1, \dots, d_\ell)$. Let $h_0 = x, h_1, \dots, h_\ell = M$ and $h'_0 = x', h'_1, \dots, h'_\ell = M$ be the intermediate hashes computed by the two verifications. Note that $\ell \geq 1$ (since $\ell = 0$ would force $x = M = x'$). Because $h_0 \neq h'_0$ and $h_\ell = h'_\ell$, there is a smallest $t \in \{1, \dots, \ell\}$ such that $h_{t - 1} \neq h'_{t - 1}$ and $h_t = h'_t$. If $d_t$ is a left step, then $H(h_{t - 1} \concat w_t) = H(h'_{t - 1} \concat w'_t)$ with $h_{t - 1} \concat w_t \neq h'_{t - 1} \concat w'_t$ (since all inputs are $\lambda$-bit strings); if $d_t$ is a right step, then $H(w_t \concat h_{t - 1}) = H(w'_t \concat h'_{t - 1})$ with $w_t \concat h_{t - 1} \neq w'_t \concat h'_{t - 1}$. In either case we obtain a collision in $H$, so $\mathcal{A}$ succeeds with probability at most $\negl(\lambda)$.
 
 Finally, if $M$ is the root of $S = (x_0, \dots, x_{n - 1})$, \textsc{MerkleProofVerify} rejects any $i \notin \{0, \dots, n - 1\}$ unconditionally, and for $0 \leq i < n$ the honest witness $w = \mathit{merkleTree}.\mathrm{proveLeaf}(i)$ yields a valid opening $(x_i, w)$, so any valid $(x^*, w^*)$ with $x^* \neq x_i$ contradicts position binding.
 \end{proof}
