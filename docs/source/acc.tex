@@ -13,6 +13,7 @@
 \SetNlSty{}{}{}
 
 \newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
 \newtheorem*{remark}{Remark}
 
 
@@ -38,6 +39,7 @@
 \newcommand{\pred}{\operatorname{pred}}
 \newcommand{\rpred}{\operatorname{rpred}}
 \newcommand{\zeros}{\operatorname{zeros}}
+\newcommand{\negl}{\operatorname{negl}}
 
 \maketitle
 
@@ -105,7 +107,13 @@ To the best of our knowledge, previous hash-based accumulator constructions are 
 
 \section{Definitions}\label{sec:definition}
 
-We assume that $H : \{0,1\}^* \to \{0,1\}^\lambda$ is a collision-resistant hash function with output length $\lambda$ bits, we denote by $\|$ the concatenation operator, and throughout this paper $\log$ denotes the base-$2$ logarithm $\log_2$. Without loss of generality, we assume that every accumulated element $x$ is a fixed-length string in $\{0,1\}^\lambda$ (arbitrary-length values can be hashed with $H$ prior to insertion).
+\subsection{Notation}
+
+Let $\lambda \in \mathbb{N}$ denote the security parameter. We assume that $H : \{0,1\}^* \to \{0,1\}^\lambda$ is a collision-resistant hash function with output length $\lambda$ bits: formally, $H$ is sampled from a collision-resistant hash function family $\mathcal{H}_\lambda$ during setup so that for every probabilistic polynomial-time (PPT) adversary $\mathcal{A}$,
+\[
+  \Pr\left[H \gets \mathcal{H}_\lambda;\; (m_1, m_2) \gets \mathcal{A}(H) \;\middle|\; m_1 \neq m_2 \land H(m_1) = H(m_2)\right] \leq \negl(\lambda),
+\]
+where $\negl(\lambda)$ denotes a negligible function in $\lambda$; for readability, we keep the description of $H$ implicit in our algorithms. We denote by $\|$ the concatenation operator, and throughout this paper $\log$ denotes the base-$2$ logarithm $\log_2$. Without loss of generality, we assume that every accumulated element $x$ is a fixed-length string in $\{0,1\}^\lambda$ (arbitrary-length values can be hashed with $H$ prior to insertion).
 
 For any positive integer $n$, we define $d(n)$ as the largest power of $2$ that divides $n$. For example, $d(17) = 1$, $d(6) = 2$ and $d(24) = 8$. When $n$ is expressed in binary, $d(n)$ is the number obtained by zeroing all $1$ digits, except the least significant one, for example $d(88) = d(1011000_2) = 1000_2 = 8$.
 
@@ -119,7 +127,50 @@ Finally, for any $0 < i \leq n$, we define $\rpred(i, n) = \pred_t(n)$ for the l
 
 We denote with $\mathsf{NIL} \in \{0,1\}^\lambda$ a fixed constant of the same size as the output of $H$ (for example, $0^\lambda$).
 
-% TODO: define the model (e.g. accumulator's state, public verifiability, etc.)
+\subsection{Additive Accumulators}
+
+Following the terminology of \cite{CHKO12, DHS15, BCDLRSY17}, we define a \emph{strong (trapdoorless) additive accumulator} over the element universe $\{0,1\}^\lambda$. Because no secret trapdoor is used, all update and verification procedures are deterministic and publicly executable. We distinguish between the \emph{public update state} $\mathit{st}_k$ needed to insert new elements and update witnesses, and the \emph{succinct accumulator value} $A_k$ needed to verify membership proofs.
+
+A strong additive accumulator consists of five polynomial-time algorithms $(\textsc{Setup}, \textsc{Add}, \textsc{MemWitCreate}, \textsc{WitUpdate}, \textsc{VerMem})$:
+\begin{itemize}
+    \item $\textsc{Setup}(1^\lambda) \to (\mathit{pp}, \mathit{st}_0, A_0)$: a randomized algorithm that outputs public parameters $\mathit{pp}$ (including the hash function $H \gets \mathcal{H}_\lambda$), the initial public update state $\mathit{st}_0$, and the initial accumulator value $A_0$ committing to the empty sequence. All subsequent algorithms take $\mathit{pp}$ implicitly.
+    \item $\textsc{Add}(\mathit{st}_{k - 1}, x_k) \to (\mathit{st}_k, A_k)$: a deterministic algorithm that, given the public update state $\mathit{st}_{k - 1}$ after $k - 1$ insertions and a new element $x_k \in \{0,1\}^\lambda$, outputs the updated public state $\mathit{st}_k$ and the new succinct accumulator value $A_k$.
+    \item $\textsc{MemWitCreate}(\mathit{aux}_k, x) \to w$: a deterministic algorithm that, given the insertion history $\mathit{aux}_k$ (such as the inserted elements $x_1, \dots, x_k$ and intermediate accumulator values) and an accumulated element $x$, outputs a membership witness $w$ for $x$ relative to $A_k$.
+    \item $\textsc{WitUpdate}(\mathit{st}_{k - 1}, w, x_k) \to w'$: a deterministic algorithm that, given the public update state $\mathit{st}_{k - 1}$, a witness $w$ for some previously inserted element $x$ relative to $A_{k - 1}$, and the newly inserted element $x_k \in \{0,1\}^\lambda$, outputs an updated witness $w'$ for $x$ relative to $A_k$.
+    \item $\textsc{VerMem}(A_k, w, x) \to \{0, 1\}$: a deterministic algorithm that, given a succinct accumulator value $A_k$, a witness $w$, and an element $x \in \{0,1\}^\lambda$, outputs $1$ (accept) or $0$ (reject).
+\end{itemize}
+
+In our constructions in Sections~\ref{sec:simple_accumulator} and~\ref{sec:smart_accumulator}, the succinct accumulator value after $k$ insertions is $A_k = (k, R_k)$, where $k$ is the element counter and $R_k \in \{0,1\}^\lambda$ is a single hash, while the public update state $\mathit{st}_k$ has size $O(\log k)$. Moreover, our constructions naturally commit to an ordered sequence $(x_1, \dots, x_k)$ (thus supporting multisets as well as sets), and a membership witness takes the form $w = (j, \pi)$ where $j \in \{1, \dots, k\}$ is the insertion index of $x$. For clarity in the pseudocode, we write \textsc{VerMem}$(R_i, i, j, \pi, x)$ with the components of $A_i = (i, R_i)$ and $w = (j, \pi)$ passed as explicit arguments.
+
+\begin{definition}[Correctness]\label{def:correctness}
+A strong additive accumulator is \emph{correct} if for every $\lambda \in \mathbb{N}$, every sequence $(x_1, \dots, x_n) \in (\{0,1\}^\lambda)^n$ with $n \geq 1$, and every $(\mathit{pp}, \mathit{st}_0, A_0) \gets \textsc{Setup}(1^\lambda)$, letting $(\mathit{st}_k, A_k) \gets \textsc{Add}(\mathit{st}_{k - 1}, x_k)$ for $k = 1, \dots, n$:
+\begin{enumerate}
+    \item \emph{Fresh witnesses:} For every $j \in \{1, \dots, n\}$ and $w \gets \textsc{MemWitCreate}(\mathit{aux}_n, x_j)$, we have $\textsc{VerMem}(A_n, w, x_j) = 1$.
+    \item \emph{Updated witnesses:} For every $k \in \{2, \dots, n\}$ and every $j \in \{1, \dots, k - 1\}$, if $w$ is a witness for $x_j$ relative to $A_{k - 1}$ obtained via \textsc{MemWitCreate} or prior invocations of \textsc{WitUpdate}, then $w' \gets \textsc{WitUpdate}(\mathit{st}_{k - 1}, w, x_k)$ satisfies $\textsc{VerMem}(A_k, w', x_j) = 1$.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Collision-freeness]\label{def:soundness}
+A strong additive accumulator is \emph{collision-free} (or \emph{sound}) if for every PPT adversary $\mathcal{A}$,
+\[
+  \Pr\left[
+    \begin{array}{l}
+      (\mathit{pp}, \mathit{st}_0, A_0) \gets \textsc{Setup}(1^\lambda); \\
+      \big((x_1, \dots, x_n), x^*, w^*\big) \gets \mathcal{A}(\mathit{pp})
+    \end{array}
+    \;\middle|\;
+    \begin{array}{l}
+      x^* \notin \{x_1, \dots, x_n\} \;\land\; \\
+      \textsc{VerMem}(A_n, w^*, x^*) = 1
+    \end{array}
+  \right] \leq \negl(\lambda),
+\]
+where $A_n$ is the accumulator value obtained by running \textsc{Add} sequentially on $x_1, \dots, x_n$ starting from $\mathit{st}_0$ (with $A_0$ when $n = 0$).
+\end{definition}
+
+\begin{remark}
+Because the accumulator has no trapdoor, Definition~\ref{def:soundness} allows $\mathcal{A}$ to choose the entire insertion sequence $(x_1, \dots, x_n)$ adaptively. In fact, both of our constructions satisfy the stronger property of \emph{positional binding}: no PPT adversary can produce $((x_1, \dots, x_n), x^*, (j^*, \pi^*))$ with $\textsc{VerMem}(R_n, n, j^*, \pi^*, x^*) = 1$ and either $j^* \notin \{1, \dots, n\}$ or $x^* \neq x_{j^*}$, except with negligible probability. Positional binding immediately implies collision-freeness (Definition~\ref{def:soundness}).
+\end{remark}
 
 \section{Intuition}\label{sec:intuition}
 
@@ -301,8 +352,8 @@ Specifically, suppose a party holds a valid witness $\pi$ for $x_j$ ($1 \leq j <
 Representing $\pi$ as a stack (or linked list) of triples, \textsc{WitUpdate} removes at most $\zeros(k) \leq \lfloor \log k \rfloor$ triples and pushes one triple, taking $O(\log k) = O(\log n)$ worst-case time (and $O(1)$ amortized time across insertions, since each pushed triple is popped at most once). A party maintaining a single witness only needs to store its witness (size $O(\log^2 n)$) and, if computing $\pi_k$ locally, the public state $S$ (size $O(\log n)$).
 
 \subsection{Analysis}
-\begin{theorem}
-The construction defined above is an additive accumulator with $O(1)$ worst-case insertion cost, size of the accumulator state $O(\log n)$, and length of the proof $O(\log^2 n)$. The worst-case cost of a witness update is $O(\log n)$.
+\begin{theorem}\label{thm:simple}
+Assuming $H$ is a collision-resistant hash function, the construction defined above is a correct and collision-free strong additive accumulator (Definitions~\ref{def:correctness} and~\ref{def:soundness}) with $O(1)$ worst-case insertion cost, succinct accumulator value of size $O(1)$, public update state of size $O(\log n)$, proof size $O(\log^2 n)$, and worst-case witness update cost $O(\log n)$.
 \end{theorem}
 
 \begin{remark}
@@ -463,8 +514,8 @@ Finally, the party advances its local Merkle tree to $\mathit{merkleTree}_k$ by 
 Computing $\mathit{merkleTree}_{k - 1}.\mathrm{proveLeaf}(\mathit{leafIndex})$ takes $O(\log \log k)$ time, removing/prepending a single block of size $O(\log \log k)$ takes $O(\log \log k)$ time, and updating the local left-complete Merkle tree via $\mathit{merkleTree}.\mathrm{set}$ takes $O(\log \log k)$ worst-case time (Appendix~\ref{sec:merkle_trees}). Thus, the worst-case cost of a witness update is $O(\log \log n)$.
 
 \subsection{Analysis}
-\begin{theorem}
-There is an additive accumulator with worst-case insertion cost $O(\log \log n)$ and proof size $O(\log n \log \log n)$ for an accumulator with $n$ elements. The worst-case cost of a witness update is $O(\log \log n)$.
+\begin{theorem}\label{thm:smart}
+Assuming $H$ is a collision-resistant hash function, the construction defined above is a correct and collision-free strong additive accumulator (Definitions~\ref{def:correctness} and~\ref{def:soundness}) with $O(\log \log n)$ worst-case insertion cost, succinct accumulator value of size $O(1)$, public update state of size $O(\log n)$, proof size $O(\log n \log \log n)$, and worst-case witness update cost $O(\log \log n)$.
 \end{theorem}
 
 \begin{remark}
@@ -554,16 +605,19 @@ To generate a membership proof, $\mathit{merkleTree}.\mathrm{proveLeaf}(i)$ (for
 
 To verify a proof, \textsc{MerkleProofVerify}$(M, x, i, n, w)$ first checks that $n \geq 1$, $0 \leq i < n$, and $M, x \in \{0,1\}^\lambda$ (returning $0$ otherwise). Because the shape of a left-complete tree is uniquely determined by $n$, the verifier reconstructs the sequence of left/right directions from the root to leaf $i$ by initializing $s \gets n$ and $r \gets i$: while $s > 1$, let $p = 2^{\lceil \log s \rceil - 1}$; if $r < p$, record a left step and set $s \gets p$, otherwise record a right step and set $s \gets s - p$ and $r \gets r - p$. Let $\ell$ be the length of this direction sequence (the exact depth of leaf $i$, satisfying $\ell \leq \lceil \log n \rceil$). The verifier checks that $w$ consists of exactly $\ell$ hashes $(w_1, \dots, w_\ell)$ with each $w_t \in \{0,1\}^\lambda$, returning $0$ otherwise. Starting from $h \gets x$, it then processes $w_1, \dots, w_\ell$ in order while traversing the direction sequence in reverse (from leaf to root), updating $h \gets H(h \| w_t)$ for a left step and $h \gets H(w_t \| h)$ for a right step. Finally, it returns $1$ if $h = M$, and $0$ otherwise.
 
-\begin{theorem}
-The construction above has the following properties:
+\begin{theorem}\label{thm:merkle}
+Assuming $H$ is a collision-resistant hash function, the left-complete dynamic Merkle tree construction above has the following properties:
     \begin{itemize}
-        \item the value of $\mathit{merkleTree}.\mathrm{root}$ and the witness produced by executing $\mathit{merkleTree}.\mathrm{proveLeaf}(i)$ for a fixed $i$ are deterministic and only depend on the current vector $S$, regardless of the past changes.
-        \item for any non-empty vector $S$ and $0 \leq i < |S|$, the length of the witness produced by $\mathit{merkleTree}.\mathrm{proveLeaf}(i)$ is uniquely determined by $|S|$ and $i$ and is at most $\left\lceil\log {|S|}\right\rceil$ hashes.
-        \item the worst-case computational cost of $\mathit{merkleTree}.\mathrm{set}$ is $O(\log {|S|})$ (and $O(1)$ when $|S| \leq 1$).
+        \item \emph{Determinism:} the value of $\mathit{merkleTree}.\mathrm{root}$ and the witness produced by executing $\mathit{merkleTree}.\mathrm{proveLeaf}(i)$ for a fixed $i$ are deterministic and depend only on the current vector $S$, regardless of past modifications.
+        \item \emph{Correctness and witness size:} for any non-empty vector $S = (x_0, \dots, x_{n-1})$ with root $M$ and any $0 \leq i < n$, the witness $w = \mathit{merkleTree}.\mathrm{proveLeaf}(i)$ satisfies \textsc{MerkleProofVerify}$(M, x_i, i, n, w) = 1$; its length is uniquely determined by $n$ and $i$ and is at most $\left\lceil\log n\right\rceil$ hashes.
+        \item \emph{Worst-case update cost:} the worst-case computational cost of $\mathit{merkleTree}.\mathrm{set}$ is $O(\log {|S|})$ (and $O(1)$ when $|S| \leq 1$).
+        \item \emph{Position binding:} for every PPT adversary $\mathcal{A}$, the probability that $\mathcal{A}(H)$ outputs a root $M \in \{0,1\}^\lambda$, a size $n \geq 1$, an index $i$, and two openings $(x, w)$ and $(x', w')$ with $x \neq x'$ such that
+        \[
+          \textsc{MerkleProofVerify}(M, x, i, n, w) = 1 \;\land\; \textsc{MerkleProofVerify}(M, x', i, n, w') = 1
+        \]
+        is at most $\negl(\lambda)$. In particular, if $M$ is the root of a vector $S = (x_0, \dots, x_{n-1})$, no PPT adversary can produce an accepting proof $(x^*, w^*)$ with $i \notin \{0, \dots, n - 1\}$ or $x^* \neq x_i$, except with negligible probability.
     \end{itemize}
 \end{theorem}
-
-% TODO: add cryptographic properties (can't fake proofs, no collisions, etc)
 
 \end{document}
 
