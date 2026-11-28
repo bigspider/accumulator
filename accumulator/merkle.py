@@ -95,18 +95,12 @@ class MerkleTree:
             return
 
         # add a new leaf
-        if self.depth == 0:
-            ltree_size = 0
-        else:
-            ltree_size = 1 << (self.depth - 1)  # number of leaves of the left subtree of cur_root
-
         cur_root = self.root_node
         cur_root_size = len(self.leaves) - 1
 
         while not is_power_of_2(cur_root_size):
             cur_root = cur_root.right
-            cur_root_size -= ltree_size
-            ltree_size /= 2
+            cur_root_size -= largest_power_of_2_less_than(cur_root_size)  # leaves of the left subtree of cur_root
 
         new_node = Node(cur_root, new_leaf, cur_root.parent, None)  # node value will be computed later
         if cur_root.parent is None:

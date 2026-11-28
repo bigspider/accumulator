@@ -54,6 +54,15 @@ class Merkle2TestSuite(unittest.TestCase):
         assert get_directions(8, 6) == [True, True, False]
         assert get_directions(8, 7) == [True, True, True]
 
+    def test_add_matches_rebuilt_tree(self):
+        # Test that adding leaves one by one gives the same tree as building it at once, for larger sizes
+        leaves = [H(str(i)) for i in range(300)]
+        mt = MerkleTree()
+        for i in range(len(leaves)):
+            mt.add(leaves[i])
+            self.assertMerkleTreesEqual(mt, MerkleTree(leaves[:i + 1]))
+            self.assertEqual(mt.depth, MerkleTree(leaves[:i + 1]).depth)
+
     def assertMerkleTreesEqual(self, mt1, mt2):
         """Checks that `mt1` and `mt2` are identically equal MerkleTrees"""
         self.assertEqual(len(mt1.leaves), len(mt2.leaves))

@@ -45,6 +45,19 @@ class SmartAccumulatorTestSuite(BaseAccumulatorTestSuite, unittest.TestCase):
             t = prover.make_tree(i)
             self.assertEqual(t.root, roots[i])
 
+    def test_proofs_with_many_elements(self):
+        # Test proofs after enough insertions that the state's Merkle tree has more than 7 leaves
+        acc, prover, verifier = self.get_instances()
+        many_elements = [H(str(i)) for i in range(1, 301)]
+        roots = dict()
+        for i in range(len(many_elements)):
+            roots[i+1] = acc.add(many_elements[i])
+
+        for i in (127, 128, 129, 256, 300):
+            for j in range(1, i + 1):
+                w = prover.prove_from(i, j)
+                self.assertTrue(verifier.verify(roots[i], i, j, w, many_elements[j - 1]))
+
 
 if __name__ == '__main__':
     unittest.main()
